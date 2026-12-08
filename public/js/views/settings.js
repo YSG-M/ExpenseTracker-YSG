@@ -10,6 +10,7 @@ import { categoriesPage } from './settings-categories.js';
 import { tagsPage } from './settings-tags.js';
 import { ratesPage } from './settings-rates.js';
 import { budgetsPage } from './settings-budgets.js';
+import { backupPage } from './settings-backup.js';
 
 /** @param {string} label @param {string} detail @param {() => void} onclick */
 const linkRow = (label, detail, onclick) =>
@@ -33,6 +34,7 @@ export const settingsPage = {
         linkRow('分类', `${activeCats} 个`, () => stack.push(categoriesPage)),
         linkRow('标签', `${store.tags.filter((t) => !t.archived).length} 个`, () => stack.push(tagsPage)),
         linkRow('预算', '', () => stack.push(budgetsPage)),
+        linkRow('导出与备份', 'CSV / JSON', () => stack.push(backupPage)),
       ]),
       ...group('币种', [
         linkRow('主币种', `${s.base_currency} ${CURRENCIES[s.base_currency] ?? ''}`, () => editBase(stack)),

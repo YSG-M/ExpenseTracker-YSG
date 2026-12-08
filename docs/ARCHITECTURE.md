@@ -1,7 +1,7 @@
 # 记账 Ledger architecture
 
 Status: approved by the user 2026-12-08 (D01).
-Last checked against the code: 2026-12-08 (S5 built, uncommitted).
+Last checked against the code: 2026-12-08 (S6 built, uncommitted).
 Rules this document follows: `~/.claude/rules/code-quality.md`.
 
 ## 1. Purpose and scope
@@ -72,9 +72,9 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `src/http.js` | `json()`, `HttpError`, body reading with size limit | — | — |
 | `src/config.js` | read and validate env once (secrets, names) | — | everything else |
 | `src/api/` (`transactions`, `categories`, `tags`, `accounts`, `budgets`, `reports`, `fx`, `settings`, `backup`, `auth`) | HTTP handlers: parse + validate, call core/db, shape JSON | `core/`, `db/`, `http.js` | other `api/` files |
-| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`, `report`; planned: `csv`) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
+| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`, `report`, `csv` (Excel CSV, formula-injection guard), `backup` (backup format + validation)) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
 | `public/shared/` (`money.js`, `period.js`, `currencies.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list | nothing | everything |
-| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) `fx.js` (rate lookup) `budgets.js` (definitions, month overrides, expense per category) and `reports.js` (period totals, by category / tag / account, top 5, monthly totals)) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
+| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) `fx.js` (rate lookup) `budgets.js` (definitions, month overrides, expense per category) and `reports.js` (period totals, by category / tag / account, top 5, monthly totals), `backup.js` (dump / replace all tables in one batch)) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
 | `src/jobs/fx-update.js` | rate downloads: daily cron, "立即更新", and fetching a missing past date for an entry; records last run / error in settings (`fx_checked_at`, `fx_error`) | `adapters/`, `db/`, `core/` | `api/`, `auth/` |
 | `src/auth/` (`session.js`, `login.js`) | HMAC session cookie, password check, login rate limit | `db/`, `config.js` | `api/` |
@@ -98,6 +98,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/settings.js` | settings tab: base currency, CPF rate and categories, links to sub-pages, log out |
 | `js/views/settings-categories.js`, `settings-tags.js`, `settings-rates.js`, `settings-budgets.js` | category, tag, exchange-rate and budget pages (export follows the same pattern) |
 | `js/views/budget-cards.js` | budget progress cards (首页, and 报表 for a chosen month) |
+| `js/views/settings-backup.js` | CSV export, JSON backup download, restore with two-tap confirm |
 | `js/views/reports.js` + `report-parts.js` | 报表: period picker, tiles, category donut + ranked list with drill-down, tag / account bars, 12-month trend, budgets, top 5 |
 | `js/views/home.js` | 首页: month totals, 记一笔 button, latest entries |
 | `js/views/records.js` | 明细: month switcher, search, filter sheet, day groups (also used per account) |
@@ -193,7 +194,8 @@ Exceeding a daily limit only makes D1 return errors until the next day; nothing 
   `_headers`: CSP `default-src 'self'` (no inline script), `X-Frame-Options: DENY`, nosniff.
 - **Secrets**: only Wrangler secrets / `.dev.vars` (git-ignored); names in `.dev.vars.example`.
 - **Data at rest**: D1 is encrypted at rest by Cloudflare; no app-level encryption (user, 2026-12-08).
-- **Restore**: JSON backup validated completely first, then replaces data in one batch.
+- **Restore**: JSON backup (≤ 5 MB) validated completely first (app/version, every column's type, no extra fields), then replaces data in one batch; a foreign-key or CHECK failure rolls everything back.
+- **CSV export**: cells starting with = + - @ get a leading ' so spreadsheets never run them as formulas.
 - Errors to the browser carry a Chinese message only, no stack or SQL.
 
 ## 7. Cross-cutting conventions

@@ -1,0 +1,140 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../../src/index.js';
+import { createClient } from '../helpers/api.mjs';
+import { cell } from '../../src/core/csv.js';
+
+const BASE = 'https://ledger.test';
+const entry = (o) => ({
+  kind: 'expense',
+  account_id: 1,
+  currency: 'SGD',
+  occurred_on: '2026-12-05',
+  category_id: 1,
+  ...o,
+});
+const report = '/api/reports/summary?from=2026-01-01&to=2026-12-31&today=2026-12-08';
+
+async function seed(call) {
+  const tag = (await call('POST', '/api/tags', { name: '旅行' })).body.tag.id;
+  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '早餐', parent_id: 1 })).body
+    .category.id;
+  await call(
+    'POST',
+    '/api/transactions',
+    entry({ amount: '12.5', note: '=SUM(A1) "quote"', tag_ids: [tag] }),
+  );
+  await call('POST', '/api/transactions', entry({ amount: '8', category_id: child }));
+  await call(
+    'POST',
+    '/api/transactions',
+    entry({ kind: 'income', amount: '5000', category_id: 14, account_id: 2 }),
+  );
+  await call('POST', '/api/transactions', {
+    kind: 'transfer',
+    account_id: 2,
+    to_account_id: 1,
+    amount: '50',
+    currency: 'SGD',
+    occurred_on: '2026-12-06',
+  });
+  await call('POST', '/api/fx/rates', { currency: 'CNY', date: '2026-12-01', rate: '0.19' });
+  await call('POST', '/api/budgets', { name: '生活费', amount: '800', category_ids: [1, 2] });
+}
+
+test('#15 backup → restore into an empty database gives identical reports and balances', async () => {
+  const a = await createClient();
+  await seed(a.call);
+  const res = await worker.fetch(
+    new Request(BASE + '/api/backup', { headers: { cookie: await loginCookie(a) } }),
+    a.env,
+  );
+  const file = await res.json();
+  assert.match(res.headers.get('content-disposition'), /ledger-backup-/);
+  const b = await createClient();
+  const r = await b.call('POST', '/api/backup/restore', file);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual((await b.call('GET', report)).body, (await a.call('GET', report)).body);
+  assert.deepEqual(
+    (await b.call('GET', '/api/accounts/balances')).body,
+    (await a.call('GET', '/api/accounts/balances')).body,
+  );
+  assert.deepEqual((await b.call('GET', '/api/budgets')).body, (await a.call('GET', '/api/budgets')).body);
+  // the restored database keeps working: new ids continue after the restored ones
+  assert.equal((await b.call('POST', '/api/transactions', entry({ amount: '1' }))).status, 201);
+});
+
+async function loginCookie(client) {
+  // createClient already logged in; reuse its cookie by calling through a tiny probe
+  const res = await worker.fetch(
+    new Request(BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: BASE },
+      body: JSON.stringify({ password: client.env.APP_PASSWORD }),
+    }),
+    client.env,
+  );
+  return (res.headers.get('set-cookie') || '').split(';')[0];
+}
+
+test('a bad backup file is refused and nothing changes', async () => {
+  const { call, db } = await createClient();
+  await seed(call);
+  const before = db.sqlite.prepare('SELECT COUNT(*) n FROM transactions').get().n;
+  const good = (await call('GET', '/api/backup')).body;
+  const bad = [
+    { ...good, app: 'other' },
+    { ...good, tables: { ...good.tables, accounts: 'x' } },
+    {
+      ...good,
+      tables: { ...good.tables, transactions: [{ ...good.tables.transactions[0], amount_cents: '1' }] },
+    },
+    { ...good, tables: { ...good.tables, transactions: [{ ...good.tables.transactions[0], evil: 1 }] } },
+    // passes the shape check but breaks a foreign key / CHECK → the whole batch is rolled back
+    {
+      ...good,
+      tables: { ...good.tables, transactions: [{ ...good.tables.transactions[0], account_id: 999 }] },
+    },
+    {
+      ...good,
+      tables: { ...good.tables, transactions: [{ ...good.tables.transactions[0], amount_cents: -5 }] },
+    },
+  ];
+  for (const file of bad) {
+    const r = await call('POST', '/api/backup/restore', file);
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.match(r.body.error, /备份文件不对/);
+  }
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM transactions').get().n, before);
+});
+
+test('#14 CSV: BOM, Chinese header, formula injection neutralised, transfers marked', async () => {
+  const { env, call } = await createClient();
+  await seed(call);
+  const cookie = await loginCookie({ env });
+  const res = await worker.fetch(
+    new Request(BASE + '/api/export/csv?from=2026-12-01&to=2026-12-31', { headers: { cookie } }),
+    env,
+  );
+  assert.equal(res.headers.get('content-type'), 'text/csv; charset=utf-8');
+  const bytes = new Uint8Array(await res.clone().arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+  const text = await res.text();
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split('\r\n');
+  assert.equal(lines[0], '"日期","类型","分类","子分类","账户","金额","币种","主币种金额","标签","备注"');
+  assert.ok(lines.some((l) => l.includes(`"'=SUM(A1) ""quote"""`)));
+  assert.ok(lines.some((l) => l.includes('"餐饮","早餐"')));
+  assert.ok(lines.some((l) => l.includes('"转账"') && l.includes('银行卡 → 现金')));
+  assert.ok(lines.some((l) => l.includes('"CPF（自动）"') && l.includes(',-1000,')));
+  assert.equal(lines.length, 1 + 5); // 2 expenses, salary, CPF, transfer
+});
+
+test('csv cell quoting', () => {
+  assert.equal(cell('a"b'), '"a""b"');
+  assert.equal(cell('+1'), `"'+1"`);
+  assert.equal(cell('@x'), `"'@x"`);
+  assert.equal(cell(-12.5), '-12.5');
+});

@@ -313,3 +313,7 @@ body {
   font-weight: 600;
   filter: invert(1);
 }
+.file-input {
+  width: 100%;
+  font-size: 15px;
+}

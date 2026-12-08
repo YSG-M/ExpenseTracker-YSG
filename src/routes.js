@@ -8,6 +8,7 @@ import * as transactions from './api/transactions.js';
 import * as fx from './api/fx.js';
 import * as budgets from './api/budgets.js';
 import * as reports from './api/reports.js';
+import * as backup from './api/backup.js';
 
 /**
  * @typedef {import('./http.js').Handler} Handler
@@ -64,6 +65,10 @@ export const routes = [
 
   { method: 'GET', pattern: '/api/reports/summary', handler: reports.summary },
   { method: 'GET', pattern: '/api/reports/trend', handler: reports.trend },
+
+  { method: 'GET', pattern: '/api/export/csv', handler: backup.csv },
+  { method: 'GET', pattern: '/api/backup', handler: backup.backup },
+  { method: 'POST', pattern: '/api/backup/restore', handler: backup.restore },
 ];
 
 /**
