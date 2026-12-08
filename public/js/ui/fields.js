@@ -91,3 +91,24 @@ export function group(header, rows) {
     h('div', { class: 'group' }, ...rows),
   ].filter((x) => x !== null);
 }
+
+/**
+ * Multi-select list of check rows. @param {{ value: number, label: string, indent?: boolean }[]} options
+ * @param {number[]} selected
+ */
+export function checkList(options, selected) {
+  const chosen = new Set(selected);
+  const rows = options.map((o) => {
+    const box = /** @type {HTMLInputElement} */ (
+      h('input', { type: 'checkbox', checked: chosen.has(o.value) })
+    );
+    box.addEventListener('change', () => (box.checked ? chosen.add(o.value) : chosen.delete(o.value)));
+    return h(
+      'label',
+      { class: `row check-row${o.indent ? ' child' : ''}` },
+      h('span', { class: 'cell-main' }, o.label),
+      box,
+    );
+  });
+  return { rows, value: () => options.map((o) => o.value).filter((v) => chosen.has(v)) };
+}

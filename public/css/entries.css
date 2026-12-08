@@ -219,3 +219,38 @@
   background: var(--card) !important;
   border-radius: var(--radius);
 }
+
+/* Budgets (S4) */
+.ring {
+  flex: none;
+}
+.ring-track {
+  stroke: color-mix(in srgb, var(--text3) 25%, transparent);
+}
+.ring-fill {
+  stroke: var(--income);
+  transition: stroke-dasharray 0.4s;
+}
+.ring.warn .ring-fill {
+  stroke: var(--warn);
+}
+.ring.over .ring-fill {
+  stroke: var(--expense);
+}
+.ring-text {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
+}
+.budget-left.warn {
+  color: var(--warn);
+}
+.budget-left.over {
+  color: var(--expense);
+}
+.check-row input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--tint);
+}

@@ -1,7 +1,7 @@
 # 记账 Ledger architecture
 
 Status: approved by the user 2026-12-08 (D01).
-Last checked against the code: 2026-12-08 (S3 built, uncommitted).
+Last checked against the code: 2026-12-08 (S4 built, uncommitted).
 Rules this document follows: `~/.claude/rules/code-quality.md`.
 
 ## 1. Purpose and scope
@@ -72,9 +72,9 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `src/http.js` | `json()`, `HttpError`, body reading with size limit | — | — |
 | `src/config.js` | read and validate env once (secrets, names) | — | everything else |
 | `src/api/` (`transactions`, `categories`, `tags`, `accounts`, `budgets`, `reports`, `fx`, `settings`, `backup`, `auth`) | HTTP handlers: parse + validate, call core/db, shape JSON | `core/`, `db/`, `http.js` | other `api/` files |
-| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`; planned: `budget`, `report`, `csv`) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
+| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`; planned: `report`, `csv`) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
 | `public/shared/` (`money.js`, `period.js`, `currencies.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list | nothing | everything |
-| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) and `fx.js` (rate lookup); later `reports.js`) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
+| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) `fx.js` (rate lookup) and `budgets.js` (definitions, month overrides, expense per category); later `reports.js`) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
 | `src/jobs/fx-update.js` | rate downloads: daily cron, "立即更新", and fetching a missing past date for an entry; records last run / error in settings (`fx_checked_at`, `fx_error`) | `adapters/`, `db/`, `core/` | `api/`, `auth/` |
 | `src/auth/` (`session.js`, `login.js`) | HMAC session cookie, password check, login rate limit | `db/`, `config.js` | `api/` |
@@ -96,13 +96,14 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/reports.js` | report page; uses `charts/` |
 | `js/views/accounts.js` | accounts tab: list, add/edit/archive/reorder; balances and net worth in S2 |
 | `js/views/settings.js` | settings tab: base currency, CPF rate and categories, links to sub-pages, log out |
-| `js/views/settings-categories.js`, `settings-tags.js`, `settings-rates.js` | category, tag and exchange-rate pages (budgets and export pages follow the same pattern) |
+| `js/views/settings-categories.js`, `settings-tags.js`, `settings-rates.js`, `settings-budgets.js` | category, tag, exchange-rate and budget pages (export follows the same pattern) |
+| `js/views/budget-cards.js` | budget progress cards on 首页 |
 | `js/views/home.js` | 首页: month totals, 记一笔 button, latest entries |
 | `js/views/records.js` | 明细: month switcher, search, filter sheet, day groups (also used per account) |
 | `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
 | `js/views/placeholder.js` | tabs not built yet |
 | `js/charts/` (`donut.js`, `bars.js`, `line.js`) | hand-written SVG charts, no library |
-| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad, Chinese date labels |
+| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `ring.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad, Chinese date labels, SVG progress ring |
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;
