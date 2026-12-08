@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记账 App 进度</title>
+<!--
+  怎么更新（给主会话和子 agent）：
+  只改下面 <script> 里的 UPDATED、ITEMS、ISSUES、LOG 这几个数据，页面会自己算进度、排版。
+  status 只能用：done（完成并已提交）、review（做完等提交）、doing（正在做）、todo（没开始）、
+  wait（在等别人）、ask（等维护者决定）。commit 在维护者提交前留空 ""，提交后补上。
+  每完成一项：改 status / date / verify，在 LOG 最前面加一行。文件保持 UTF-8 + LF。
+-->
+<style>
+:root{
+  --bg:#f7f7f5; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#d9d9d3;
+  --done:#1f8a5b; --done-bg:#e6f4ec; --review:#2b6cb0; --review-bg:#e5effa;
+  --doing:#b7791f; --doing-bg:#fbf1dc; --todo:#8a8a84; --todo-bg:#efefeb;
+  --wait:#6a5acd; --wait-bg:#ecebfa; --ask:#c0392b; --ask-bg:#fbe7e4;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161615; --card:#201f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#3a3936;
+    --done:#5fcf97; --done-bg:#17352a; --review:#7fb2ea; --review-bg:#1b2c40;
+    --doing:#e8b360; --doing-bg:#3a2e17; --todo:#9a9993; --todo-bg:#2a2927;
+    --wait:#a99cf0; --wait-bg:#2a2745; --ask:#f08a7d; --ask-bg:#3d1f1b;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#161615; --card:#201f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#3a3936;
+  --done:#5fcf97; --done-bg:#17352a; --review:#7fb2ea; --review-bg:#1b2c40;
+  --doing:#e8b360; --doing-bg:#3a2e17; --todo:#9a9993; --todo-bg:#2a2927;
+  --wait:#a99cf0; --wait-bg:#2a2745; --ask:#f08a7d; --ask-bg:#3d1f1b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+h2{font-size:19px;margin:38px 0 8px}
+.lead{color:var(--muted);margin:0 0 12px}
+a{color:var(--review)}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+
+/* top summary */
+.top{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+@media (max-width:760px){.top{grid-template-columns:1fr}}
+.big{font-size:34px;font-weight:700;line-height:1.1}
+.big small{font-size:15px;color:var(--muted);font-weight:400;margin-left:6px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--todo-bg);margin:12px 0 10px}
+.bar span{display:block;height:100%}
+.counts{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
+.now b{display:block;margin-bottom:4px}
+.now p{margin:4px 0;font-size:14px}
+
+/* needs you */
+.needs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.need{border:1.5px solid var(--ask);background:var(--ask-bg);border-radius:12px;padding:12px 14px}
+.need.rv{border-color:var(--review);background:var(--review-bg)}
+.need .k{font-size:12px;font-weight:700;letter-spacing:.04em}
+.need.rv .k{color:var(--review)} .need .k{color:var(--ask)}
+.need .t{font-weight:600;margin:2px 0 4px}
+.need .d{font-size:13.5px}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+@media (max-width:760px){.pipe{grid-template-columns:repeat(2,1fr)}}
+.stg{border-radius:10px;padding:10px;border:1.5px solid;min-width:0}
+.stg b{display:block;font-size:17px}
+.stg .t{font-size:13px;font-weight:600}
+.stg .s{font-size:12px;margin-top:4px}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.n{color:var(--muted);width:32px}
+.tbl td.c,.tbl td.dt{white-space:nowrap;font-size:13px;color:var(--muted)}
+.tbl .hint{display:block;font-size:12.5px;color:var(--muted)}
+.wrap{overflow-x:auto}
+@media (max-width:640px){.tbl td.c,.tbl th.c{display:none}}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1.5px solid;white-space:nowrap}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.filters button{font:inherit;font-size:13px;padding:3px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.filters button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* details */
+details{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--todo);border-radius:10px;margin:0 0 10px}
+details>summary{cursor:pointer;padding:11px 14px;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+details>summary::-webkit-details-marker{display:none}
+details>summary .h{font-weight:600}
+details>summary .m{font-size:13px;color:var(--muted);margin-left:auto}
+details .body{padding:0 16px 12px 16px;font-size:14px}
+details .body ul{margin:4px 0;padding-left:20px}
+details .body li{margin:3px 0}
+.vf{margin-top:8px;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--done-bg)}
+.vf.none{background:var(--todo-bg);color:var(--muted)}
+
+.issues li{margin:4px 0}
+.log{font-size:14px;margin:0;padding-left:0;list-style:none}
+.log li{padding:6px 0;border-bottom:1px dashed var(--line)}
+.log li b{display:inline-block;min-width:96px;color:var(--muted);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>记账 App：进度</h1>
+<p class="sub">分支 <code>main</code> · 最后更新 <b id="updated"></b> · 架构 <a href="ARCHITECTURE.md">ARCHITECTURE</a> · 功能规格 <a href="features/v1.md">v1</a></p>
+
+<div class="top">
+  <div class="card">
+    <div class="big" id="pct"></div>
+    <div class="bar" id="bar"></div>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div class="card now" id="now"></div>
+</div>
+
+<h2>要你做的</h2>
+<p class="lead">红色要你决定，蓝色要你提交或测试。</p>
+<div class="needs" id="needs"></div>
+
+<h2>主要步骤</h2>
+<p class="lead">一句话写出步骤顺序。</p>
+<div class="pipe" id="pipe"></div>
+
+<h2>全部事项</h2>
+<div class="filters" id="filters"></div>
+<div class="card wrap"><table class="tbl"><thead><tr><th>#</th><th>事项</th><th>状态</th><th class="c">提交</th><th>日期</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="legend" id="legend"></div>
+
+<h2>每一项的内容</h2>
+<p class="lead">点开看做了什么 / 要做什么，以及验证结果。</p>
+<div id="details"></div>
+
+<h2>已知的小问题</h2>
+<div class="card"><ul class="issues" id="issues"></ul></div>
+
+<h2>更新记录</h2>
+<div class="card"><ul class="log" id="log"></ul></div>
+</main>
+
+<script>
+/* ======== 数据：更新时只改这里 ======== */
+const UPDATED = "2026-12-08";
+
+const NOW_TEXT = [
+  "<b>现在在哪</b>",
+  "<p>S1 做完（分类、标签、账户、设置），等你看一下。</p>",
+  "<p>下一步：S2 记一笔、明细、工资自动拆 CPF、转账、多币种。</p>",
+  "<p>外部在等：无。</p>"
+].join("");
+
+const ITEMS = [
+  {n:0, title:"架构设计", hint:"docs/ARCHITECTURE.md", status:"review", commit:"", date:"2026-12-08",
+   need:"看 docs/ARCHITECTURE.md，然后提交",
+   body:"<ul><li>平台和 Reminder 一样：Cloudflare Workers + D1 免费版，名字 ledger。</li><li>查过 D1 额度：每库 500 MB，每天记 30 笔约 4–5 MB/年。</li><li>你 2026-12-08 确认了架构，并定了：多币种自动汇率、账户、工资税前记 + 自动 20% CPF、自建预算、不做自动记账、备注不加密。</li></ul>",
+   verify:"你已确认（2026-12-08）"},
+  {n:1, title:"项目骨架", hint:"目录、检查工具、登录", status:"review", commit:"", date:"2026-12-08",
+   need:"看一下文件结构，然后提交第一个版本",
+   body:"<ul><li>git init；数据库表结构（全部表）；登录 / 会话 / 防 CSRF / 防暴力破解。</li><li>检查工具：prettier、eslint（大小限制）、tsc、dependency-cruiser、jscpd、node:test。</li><li>登录页能打开。</li></ul>",
+   verify:"npm run check → 全部通过，17 个测试通过；本地 npm run dev：页面 200，未登录 401，错密码 401，正确密码 200"},
+  {n:2, title:"v1 功能规格", hint:"docs/features/v1.md", status:"review", commit:"", date:"2026-12-08",
+   need:"已确认，无需操作；和骨架一起提交",
+   body:"<ul><li>7 个阶段、19 条验收标准、不包括哪些东西、出错时显示什么。</li></ul>",
+   verify:"你确认了（2026-12-08）"},
+  {n:3, title:"分类、标签、账户、设置", stage:"S1", status:"review", commit:"", date:"2026-12-08",
+   body:"<ul><li>默认数据，增改归档合并。</li></ul>",
+   need:"在本地点一遍：设置 › 分类 / 标签、账户页、工资与 CPF；没问题就提交",
+   verify:"npm run check → 全部通过，32 个测试；浏览器里点过：加子分类、重名报错、排序、加标签、加人民币账户、归档和恢复、CPF 比例 60% 报错、CPF 分类不能归档"},
+  {n:4, title:"记一笔、明细、工资→CPF、转账", stage:"S2", status:"todo", commit:"", date:"",
+   body:"<ul><li>快速记账、多币种、工资自动拆 20% CPF、转账、明细列表和筛选。</li></ul>"},
+  {n:5, title:"汇率自动更新", stage:"S3", status:"todo", commit:"", date:"",
+   body:"<ul><li>每天从 Frankfurter（欧洲央行）取汇率，可手填。</li></ul>"},
+  {n:6, title:"预算", stage:"S4", status:"todo", commit:"", date:"",
+   body:"<ul><li>自建预算选分类，按月，可单月改金额。</li></ul>"},
+  {n:7, title:"报表和图表", stage:"S5", status:"todo", commit:"", date:"",
+   body:"<ul><li>分类饼图、标签、账户、12 个月趋势、预算对比。</li></ul>"},
+  {n:8, title:"导出和备份", stage:"S6", status:"todo", commit:"", date:"",
+   body:"<ul><li>CSV 导出，JSON 备份恢复。</li></ul>"},
+  {n:9, title:"部署到 Cloudflare", stage:"S7", status:"todo", commit:"", date:"",
+   body:"<ul><li>ledger.&lt;子域&gt;.workers.dev，图标，加到主屏幕。</li></ul>"}
+];
+
+const ISSUES = [];
+
+const LOG = [
+  ["2026-12-08", "S1 做完：默认分类/账户/设置，分类（两级、排序、合并、归档）、标签、账户、主币种和 CPF 设置；32 个测试通过。请你在本地点一遍。"],
+  ["2026-12-08", "你确认了 v1 功能规格，开始做 S1（分类、标签、账户、设置）。"],
+  ["2026-12-08", "写了 v1 功能规格，等你确认。"],
+  ["2026-12-08", "搭好项目骨架：表结构、登录、检查工具；npm run check 全部通过。"],
+  ["2026-12-08", "你确认了架构（多币种、账户、工资 CPF 20%、自建预算）。"],
+  ["2026-12-08", "建立本页。"]
+];
+/* ======== 数据结束 ======== */
+
+const ST = {
+  done:  {label:"完成·已提交", c:"done"},
+  review:{label:"做完·等提交", c:"review"},
+  doing: {label:"正在做",      c:"doing"},
+  todo:  {label:"没开始",      c:"todo"},
+  wait:  {label:"在等别人",    c:"wait"},
+  ask:   {label:"等你决定",    c:"ask"}
+};
+const ORDER = ["done","review","doing","ask","wait","todo"];
+const $ = id => document.getElementById(id);
+const pill = s => `<span class="pill" style="color:var(--${ST[s].c});border-color:var(--${ST[s].c});background:var(--${ST[s].c}-bg)">${ST[s].label}</span>`;
+
+$("updated").textContent = UPDATED;
+$("now").innerHTML = NOW_TEXT;
+
+const cnt = {}; ORDER.forEach(k => cnt[k] = 0); ITEMS.forEach(i => cnt[i.status]++);
+const total = ITEMS.length;
+$("pct").innerHTML = `${cnt.done} / ${total}<small>项已完成并提交（${Math.round(cnt.done*100/total)}%）</small>`;
+$("bar").innerHTML = ORDER.filter(k => cnt[k]).map(k => `<span title="${ST[k].label} ${cnt[k]}" style="width:${cnt[k]*100/total}%;background:var(--${ST[k].c})"></span>`).join("");
+$("counts").innerHTML = ORDER.map(k => `<span><span class="dot" style="background:var(--${ST[k].c})"></span>${ST[k].label} ${cnt[k]}</span>`).join("");
+$("legend").innerHTML = ORDER.map(k => pill(k)).join("");
+
+const needs = ITEMS.filter(i => i.status === "ask" || i.status === "review");
+$("needs").innerHTML = needs.length ? needs.map(i => `<div class="need ${i.status === "review" ? "rv" : ""}"><div class="k">#${i.n} · ${i.status === "review" ? "要你提交" : "要你决定"}</div><div class="t">${i.title}</div><div class="d">${i.need || ""}</div></div>`).join("")
+  : `<div class="card">现在没有要你做的。</div>`;
+
+$("pipe").innerHTML = ITEMS.filter(i => i.stage).map(i => {
+  const c = ST[i.status].c;
+  return `<div class="stg" style="border-color:var(--${c});background:var(--${c}-bg)"><b style="color:var(--${c})">${i.stage}</b><div class="t">${i.title.startsWith(i.stage) ? i.title.slice(i.stage.length).trim() : i.title}</div><div class="s" style="color:var(--${c})">${ST[i.status].label}${i.commit ? " · " + i.commit : ""}</div></div>`;
+}).join("");
+
+let filter = "all";
+function rows(){
+  $("rows").innerHTML = ITEMS.filter(i => filter === "all" || i.status === filter).map(i =>
+    `<tr><td class="n">${i.n}</td><td><a href="#it${i.n}" style="color:inherit;text-decoration:none">${i.title}</a>${i.hint ? `<span class="hint">${i.hint}</span>` : ""}${i.waitOn ? `<span class="hint">等：${i.waitOn}</span>` : ""}</td><td>${pill(i.status)}</td><td class="c">${i.commit ? `<code>${i.commit}</code>` : "—"}</td><td class="dt">${i.date || "—"}</td></tr>`).join("");
+  $("filters").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
+}
+$("filters").innerHTML = `<button data-f="all">全部 ${total}</button>` + ORDER.filter(k => cnt[k]).map(k => `<button data-f="${k}">${ST[k].label} ${cnt[k]}</button>`).join("");
+$("filters").addEventListener("click", e => { const f = e.target.dataset.f; if (f) { filter = f; rows(); } });
+rows();
+
+$("details").innerHTML = ITEMS.map(i => {
+  const c = ST[i.status].c;
+  const open = ["doing","ask","review"].includes(i.status) ? " open" : "";
+  const vf = i.verify ? `<div class="vf">验证：${i.verify}</div>` : (i.status === "done" ? "" : `<div class="vf none">验证：还没有</div>`);
+  return `<details id="it${i.n}"${open} style="border-left-color:var(--${c})"><summary><span class="h">#${i.n} ${i.title}</span>${pill(i.status)}<span class="m">${i.commit ? i.commit + " · " : ""}${i.date || ""}</span></summary><div class="body">${i.body || ""}${i.need ? `<p><b>要你：</b>${i.need}</p>` : ""}${i.waitOn ? `<p><b>在等：</b>${i.waitOn}</p>` : ""}${vf}</div></details>`;
+}).join("");
+
+$("issues").innerHTML = ISSUES.map(x => `<li>${x}</li>`).join("");
+$("log").innerHTML = LOG.map(([d, t]) => `<li><b>${d}</b>${t}</li>`).join("");
+</script>
+</body>
+</html>

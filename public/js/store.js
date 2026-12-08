@@ -1,0 +1,51 @@
+// Session cache of the lists every screen needs. Views call refresh() after a change.
+import { call } from './api.js';
+
+/**
+ * @typedef {{ id: number, kind: 'expense' | 'income', parent_id: number | null, name: string, icon: string, color: string, sort: number, archived: boolean }} Category
+ * @typedef {{ id: number, name: string, type: string, currency: string, opening_cents: number, icon: string, color: string, sort: number, archived: boolean }} Account
+ * @typedef {{ id: number, name: string, color: string, archived: boolean }} Tag
+ * @typedef {{ base_currency: string, cpf_rate: number, salary_category_id: number, cpf_category_id: number }} Settings
+ */
+
+export const store = {
+  /** @type {Category[]} */ categories: [],
+  /** @type {Account[]} */ accounts: [],
+  /** @type {Tag[]} */ tags: [],
+  /** @type {Settings} */ settings: {
+    base_currency: 'SGD',
+    cpf_rate: 0.2,
+    salary_category_id: 0,
+    cpf_category_id: 0,
+  },
+  baseLocked: false,
+};
+
+/** @param {...('categories' | 'accounts' | 'tags' | 'settings')} parts none = all */
+export async function refresh(...parts) {
+  const want = parts.length ? parts : ['categories', 'accounts', 'tags', 'settings'];
+  await Promise.all(
+    want.map(async (part) => {
+      const data = await call('GET', `/api/${part}`);
+      if (part === 'settings') {
+        store.settings = data.settings;
+        store.baseLocked = data.base_locked;
+      } else {
+        store[part] = data[part];
+      }
+    }),
+  );
+}
+
+/** Top-level categories of a kind with their children, in display order. @param {'expense' | 'income'} kind */
+export function categoryTree(kind, { archived = false } = {}) {
+  const list = store.categories.filter((c) => c.kind === kind && c.archived === archived);
+  const byParent = (/** @type {number | null} */ p) => list.filter((c) => c.parent_id === p);
+  const tops = archived ? list : byParent(null);
+  return tops.map((c) => ({ ...c, children: archived ? [] : byParent(c.id) }));
+}
+
+/** @param {number} id */
+export function categoryName(id) {
+  return store.categories.find((c) => c.id === id)?.name ?? '';
+}

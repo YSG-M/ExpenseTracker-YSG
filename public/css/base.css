@@ -1,0 +1,149 @@
+/* iOS-style tokens and base layout. Palette shared with the Reminder app:
+   light = 雾白 #F2F7F9 + 银灰 #98A9B4 + 深蓝灰 #243844;
+   dark = 炭黑 #0F0F0F + 石墨灰 #282828 + 酸黄绿 #C1E704 (accent only). */
+:root {
+  --bg: #f2f7f9;
+  --card: #ffffff;
+  --card-press: #e9eff2;
+  --sep: #d8d8df;
+  --text: #0f1a20;
+  --text2: #5f717c;
+  --text3: #98a9b4;
+  --tint: #243844;
+  --tint-ink: #ffffff;
+  --tint-soft: #24384414;
+  --expense: #d71018;
+  --income: #30d018;
+  --warn: #f76b1c;
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0f0f;
+    --card: #1c1c1c;
+    --card-press: #282828;
+    --sep: #333333;
+    --text: #e4e4e8;
+    --text2: #98a9b4;
+    --text3: #6b7780;
+    --tint: #c1e704;
+    --tint-ink: #0f0f0f;
+    --tint-soft: #c1e7041f;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    17px/1.35 -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px)
+    env(safe-area-inset-left);
+  min-height: 100vh;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.muted {
+  color: var(--text2);
+}
+:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+#app,
+.login {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.nav {
+  padding: 12px 16px 10px;
+}
+.large-title {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  margin: 0 0 10px;
+}
+.content {
+  padding: 8px 16px 0;
+}
+.group {
+  background: var(--card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-top: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 16px;
+}
+.row input {
+  border: 0;
+  background: none;
+  outline: none;
+  width: 100%;
+  padding: 0;
+}
+
+.login {
+  padding: 15vh 16px 0;
+  text-align: center;
+}
+.btn-primary {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-weight: 600;
+}
+.btn-primary:active {
+  opacity: 0.8;
+}
+.error-text {
+  color: var(--expense);
+  min-height: 1.4em;
+  font-size: 15px;
+}

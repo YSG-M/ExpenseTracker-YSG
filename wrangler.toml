@@ -1,0 +1,21 @@
+name = "ledger"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# Web page (static files)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Database (Cloudflare D1). Local dev uses a local copy under .wrangler/.
+# Before the first deploy: npx wrangler d1 create ledger, then put the real id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "ledger"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Daily exchange-rate update, after the ECB publishes (~16:00 CET)
+[triggers]
+crons = ["30 16 * * *"]

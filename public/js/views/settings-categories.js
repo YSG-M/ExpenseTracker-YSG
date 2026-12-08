@@ -1,0 +1,172 @@
+// 设置 › 分类: expense / income trees, add, edit, move under a parent, merge, archive, reorder.
+import { call } from '../api.js';
+import { store, refresh, categoryTree } from '../store.js';
+import { h, badge } from '../ui/dom.js';
+import { openSheet, dangerButton } from '../ui/sheet.js';
+import { textField, selectField, swatchField, segmented, group } from '../ui/fields.js';
+import { moveButtons } from '../ui/reorder.js';
+import { toast } from '../ui/toast.js';
+
+/** @typedef {import('../store.js').Category} Category */
+/** @typedef {import('../ui/nav.js').Stack} Stack */
+
+const view = { kind: /** @type {'expense' | 'income'} */ ('expense'), reordering: false };
+
+/** @type {import('../ui/nav.js').Page} */
+export const categoriesPage = {
+  title: '分类',
+  action: { label: '＋', aria: '添加分类', run: (stack) => editCategory(null, stack) },
+  async render(content, stack) {
+    await refresh('categories', 'settings');
+    const kinds = [
+      { value: 'expense', label: '支出' },
+      { value: 'income', label: '收入' },
+    ];
+    const tabs = segmented(kinds, view.kind, (k) => {
+      view.kind = /** @type {'expense' | 'income'} */ (k);
+      stack.refresh();
+    });
+    const tree = categoryTree(view.kind);
+    const topIds = tree.map((c) => c.id);
+    const rows = tree.flatMap((c, i) => [
+      categoryRow(c, stack, view.reordering ? moveButtons(topIds, i, (ids) => saveOrder(ids, stack)) : null),
+      ...c.children.map((child, j) =>
+        categoryRow(
+          child,
+          stack,
+          view.reordering
+            ? moveButtons(
+                c.children.map((x) => x.id),
+                j,
+                (ids) => saveOrder(ids, stack),
+              )
+            : null,
+          true,
+        ),
+      ),
+    ]);
+    const archived = categoryTree(view.kind, { archived: true });
+    content.append(
+      tabs.el,
+      ...group('', rows),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'link-btn',
+          onclick: () => ((view.reordering = !view.reordering), stack.refresh()),
+        },
+        view.reordering ? '完成排序' : '调整顺序',
+      ),
+      ...(archived.length
+        ? group(
+            '已归档（点一下恢复）',
+            archived.map((c) =>
+              h(
+                'button',
+                { type: 'button', class: 'row cell muted', onclick: () => restore(c, stack) },
+                badge(c.icon, c.color),
+                c.name,
+              ),
+            ),
+          )
+        : []),
+    );
+  },
+};
+
+/** @param {Category} c @param {Stack} stack @param {Node | null} trailing @param {boolean} [child] */
+function categoryRow(c, stack, trailing, child = false) {
+  const special =
+    c.id === store.settings.salary_category_id
+      ? '工资'
+      : c.id === store.settings.cpf_category_id
+        ? 'CPF 自动'
+        : '';
+  return h(
+    'button',
+    { type: 'button', class: `row cell${child ? ' child' : ''}`, onclick: () => editCategory(c, stack) },
+    badge(c.icon, c.color),
+    h('span', { class: 'cell-main' }, c.name),
+    special && h('span', { class: 'chip' }, special),
+    trailing ?? h('span', { class: 'chevron' }, '›'),
+  );
+}
+
+/** @param {number[]} ids @param {Stack} stack */
+async function saveOrder(ids, stack) {
+  await call('POST', '/api/categories/sort', { ids });
+  stack.refresh();
+}
+
+/** @param {Category} c @param {Stack} stack */
+async function restore(c, stack) {
+  await call('POST', `/api/categories/${c.id}/archive`, { archived: false });
+  toast('已恢复');
+  stack.refresh();
+}
+
+/** Parent choices: active top-level categories of the same kind, except the category itself. @param {Category | null} c */
+function parentOptions(c) {
+  const tops = store.categories.filter(
+    (x) => x.kind === view.kind && x.parent_id === null && !x.archived && x.id !== c?.id,
+  );
+  return [
+    { value: '', label: '无（一级分类）' },
+    ...tops.map((x) => ({ value: String(x.id), label: `${x.icon} ${x.name}` })),
+  ];
+}
+
+/** @param {Category} c @param {() => void} close @param {Stack} stack */
+function manageRows(c, close, stack) {
+  const targets = store.categories.filter((x) => x.kind === c.kind && !x.archived && x.id !== c.id);
+  const into = selectField(
+    '合并到',
+    targets.map((x) => ({ value: String(x.id), label: `${x.icon} ${x.name}` })),
+    '',
+  );
+  const run = async (/** @type {string} */ path, /** @type {object} */ body, /** @type {string} */ done) => {
+    await call('POST', `/api/categories/${c.id}/${path}`, body);
+    close();
+    toast(done);
+    stack.refresh();
+  };
+  return [
+    ...group('合并', [
+      into.el,
+      dangerButton('合并', () => run('merge', { into: Number(into.value()) }, '已合并')),
+    ]),
+    h('p', { class: 'group-footer' }, '合并会把这个分类的所有记录移到目标分类，然后归档这个分类。'),
+    ...group('', [dangerButton('归档', () => run('archive', { archived: true }, '已归档'))]),
+  ];
+}
+
+/** @param {Category | null} c @param {Stack} stack */
+function editCategory(c, stack) {
+  const name = textField('名称', c?.name ?? '', { maxlength: 20 });
+  const icon = textField('图标', c?.icon ?? '', { maxlength: 16, placeholder: '一个表情，如 🍜' });
+  const parent = selectField('上级分类', parentOptions(c), c?.parent_id ? String(c.parent_id) : '');
+  const color = swatchField(c?.color ?? '');
+  /** @type {() => void} */
+  let close = () => {};
+  close = openSheet({
+    title: c ? '编辑分类' : `新${view.kind === 'expense' ? '支出' : '收入'}分类`,
+    body: [
+      ...group('', [name.el, icon.el, parent.el]),
+      ...group('颜色', [color.el]),
+      ...(c ? manageRows(c, () => close(), stack) : []),
+    ],
+    async onSave() {
+      const body = {
+        kind: view.kind,
+        name: name.value(),
+        icon: icon.value(),
+        color: color.value(),
+        parent_id: parent.value() ? Number(parent.value()) : null,
+      };
+      await call(c ? 'PUT' : 'POST', c ? `/api/categories/${c.id}` : '/api/categories', body);
+      toast('已保存');
+      stack.refresh();
+    },
+  });
+}

@@ -1,0 +1,61 @@
+// HTTP helpers shared by the entry point and handlers.
+
+/**
+ * What every handler receives.
+ * @typedef {object} Ctx
+ * @property {Request} request
+ * @property {URL} url
+ * @property {import('./config.js').Config} config
+ * @property {Record<string, number>} params
+ *
+ * @typedef {(ctx: Ctx) => Promise<Response>} Handler
+ */
+
+/** Error a handler throws to answer with a status and a user-facing (Chinese) message. */
+export class HttpError extends Error {
+  /** @param {number} status @param {string} message */
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** @param {unknown} body @param {number} [status] @param {Record<string, string>} [headers] */
+export function json(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  });
+}
+
+export const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * Reads a JSON object body, refusing anything larger than maxBytes.
+ * @param {Request} request @param {number} [maxBytes]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function readJson(request, maxBytes = MAX_BODY_BYTES) {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > maxBytes) throw new HttpError(413, '内容太大');
+  if (!text) return {};
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, '格式不对');
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, '格式不对');
+  return value;
+}
+
+/**
+ * Returns the row, or throws 404 when it is missing.
+ * @template T
+ * @param {T | null | undefined} row @param {string} label
+ * @returns {T}
+ */
+export function found(row, label) {
+  if (!row) throw new HttpError(404, `找不到这个${label}`);
+  return row;
+}

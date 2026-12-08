@@ -1,0 +1,43 @@
+// Logged-in API client against the real Worker entry and an in-memory DB.
+import worker from '../../src/index.js';
+import { createTestEnv } from './d1.mjs';
+
+const BASE = 'https://ledger.test';
+
+export async function createClient() {
+  const env = createTestEnv();
+  const login = await worker.fetch(
+    new Request(BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: BASE },
+      body: JSON.stringify({ password: env.APP_PASSWORD }),
+    }),
+    env,
+  );
+  const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+  /** @returns {Promise<{ status: number, body: any }>} */
+  async function call(method, path, body) {
+    const headers = { cookie, origin: BASE };
+    const init = { method, headers };
+    if (method !== 'GET') {
+      headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(body ?? {});
+    }
+    const res = await worker.fetch(new Request(BASE + path, init), env);
+    return { status: res.status, body: await res.json() };
+  }
+  return { env, db: env.DB, call };
+}
+
+/** Inserts an entry directly (entries API comes in S2). */
+export function insertEntry(
+  db,
+  { kind = 'expense', account = 1, category = 1, cents = 100, date = '2026-12-01' } = {},
+) {
+  db.sqlite
+    .prepare(
+      `INSERT INTO transactions (kind, account_id, amount_cents, currency, fx_rate, base_cents, occurred_on, category_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'SGD', 1, ?, ?, ?, 0, 0)`,
+    )
+    .run(kind, account, cents, cents, date, category);
+}

@@ -1,0 +1,8 @@
+{
+  "name": "记账",
+  "short_name": "记账",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F0F0F",
+  "theme_color": "#0F0F0F"
+}
