@@ -21,6 +21,13 @@ export function cleanPeriod(p) {
   return { from, to, today };
 }
 
+export const DAY_FILTERS = /** @type {const} */ (['all', 'weekday', 'weekend']);
+
+/** all / weekday / weekend, default all. @param {string | null} value */
+export function cleanDays(value) {
+  return value ? v.oneOf(value, DAY_FILTERS, '日期筛选') : 'all';
+}
+
 /** end month and count for the trend. @param {URLSearchParams} p */
 export function cleanTrend(p) {
   const end = p.get('end');

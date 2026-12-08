@@ -56,11 +56,43 @@ test('budget input errors', async () => {
 
 test('merging a category moves it inside budgets too', async () => {
   const { call } = await createClient();
-  const id = (await call('POST', '/api/budgets', { name: '生活费', amount: '800', category_ids: [3] })).body
+  const id = (await call('POST', '/api/budgets', { name: '生活费', amount: '800', category_ids: [9] })).body
     .budget.id;
-  await call('POST', '/api/categories/3/merge', { into: 4 });
+  await call('POST', '/api/categories/9/merge', { into: 10 });
   assert.deepEqual(
     (await call('GET', '/api/budgets')).body.budgets.find((b) => b.id === id).category_ids,
-    [4],
+    [10],
   );
+});
+
+test('budget breakdown: per category with children, weekday / weekend filter', async () => {
+  const { call, db } = await createClient();
+  const id = (await call('POST', '/api/budgets', { name: '生活费', amount: '800', category_ids: [1, 2] }))
+    .body.budget.id;
+  insertEntry(db, { category: 19, cents: 500, date: '2026-12-05' }); // 早餐, Saturday
+  insertEntry(db, { category: 20, cents: 700, date: '2026-12-07' }); // 午餐, Monday
+  insertEntry(db, { category: 2, cents: 300, date: '2026-12-08' }); // 交通, Tuesday
+  insertEntry(db, { category: 5, cents: 9000, date: '2026-12-08' }); // 住房, not in the budget
+  const get = async (days) =>
+    (await call('GET', `/api/budgets/${id}/breakdown?month=2026-12&days=${days}`)).body;
+  const all = await get('all');
+  assert.equal(all.total_cents, 1500);
+  assert.deepEqual(
+    all.categories.map((c) => [c.id, c.cents, c.children.map((x) => [x.id, x.cents])]),
+    [
+      [
+        1,
+        1200,
+        [
+          [20, 700],
+          [19, 500],
+        ],
+      ],
+      [2, 300, [[2, 300]]],
+    ],
+  );
+  assert.equal((await get('weekend')).total_cents, 500);
+  assert.equal((await get('weekday')).total_cents, 1000);
+  assert.equal((await call('GET', `/api/budgets/${id}/breakdown?month=2026-12&days=x`)).status, 400);
+  assert.equal((await call('GET', '/api/budgets/99/breakdown?month=2026-12')).status, 404);
 });

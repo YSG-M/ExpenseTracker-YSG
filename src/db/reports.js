@@ -1,6 +1,6 @@
 // Report queries. All sums are in the base currency (base_cents), live entries only, transfers excluded.
 
-import { TAGS_COL, withTags } from './transactions.js';
+import { LINK_COLS, withLinks } from './transactions.js';
 
 /** @typedef {import('../config.js').D1Database} D1Database */
 
@@ -8,11 +8,31 @@ const LIVE = 'deleted_at IS NULL AND occurred_on BETWEEN ? AND ?';
 const TOP_LIMIT = 5;
 
 /**
+ * Expense per tag or participant: an entry counts fully under each of its links.
+ * @param {D1Database} db @param {'transaction_tags' | 'transaction_participants'} table @param {'tag_id' | 'participant_id'} col
+ */
+function linkTotals(db, table, col) {
+  return db.prepare(
+    `SELECT x.${col} AS id, SUM(t.base_cents) AS cents, COUNT(*) AS n
+     FROM transactions t JOIN ${table} x ON x.transaction_id = t.id
+     WHERE t.deleted_at IS NULL AND t.occurred_on BETWEEN ? AND ? AND t.kind = 'expense'
+     GROUP BY x.${col} ORDER BY cents DESC`,
+  );
+}
+
+const linkRow =
+  (/** @type {'tag_id' | 'participant_id'} */ key) => (/** @type {Record<string, any>} */ r) => ({
+    [key]: Number(r.id),
+    cents: Number(r.cents),
+    count: Number(r.n),
+  });
+
+/**
  * Everything the report page needs for one period, in one batch.
  * @param {D1Database} db @param {string} from @param {string} to @param {number} cpfCategoryId
  */
 export async function periodReport(db, from, to, cpfCategoryId) {
-  const [totals, byCategory, byTag, byAccount, top] = await db.batch([
+  const [totals, byCategory, byTag, byAccount, top, byPerson] = await db.batch([
     db
       .prepare(
         `SELECT kind, SUM(base_cents) AS cents, SUM(CASE WHEN category_id = ? THEN base_cents ELSE 0 END) AS cpf
@@ -24,14 +44,7 @@ export async function periodReport(db, from, to, cpfCategoryId) {
         `SELECT category_id, SUM(base_cents) AS cents FROM transactions WHERE ${LIVE} AND kind = 'expense' GROUP BY category_id`,
       )
       .bind(from, to),
-    db
-      .prepare(
-        `SELECT x.tag_id, SUM(t.base_cents) AS cents, COUNT(*) AS n
-         FROM transactions t JOIN transaction_tags x ON x.transaction_id = t.id
-         WHERE t.deleted_at IS NULL AND t.occurred_on BETWEEN ? AND ? AND t.kind = 'expense'
-         GROUP BY x.tag_id ORDER BY cents DESC`,
-      )
-      .bind(from, to),
+    linkTotals(db, 'transaction_tags', 'tag_id').bind(from, to),
     db
       .prepare(
         `SELECT account_id, SUM(base_cents) AS cents FROM transactions WHERE ${LIVE} AND kind = 'expense' GROUP BY account_id ORDER BY cents DESC`,
@@ -39,9 +52,10 @@ export async function periodReport(db, from, to, cpfCategoryId) {
       .bind(from, to),
     db
       .prepare(
-        `SELECT t.*, ${TAGS_COL} FROM transactions t WHERE ${LIVE} AND kind = 'expense' ORDER BY base_cents DESC, id LIMIT ?`,
+        `SELECT t.*, ${LINK_COLS} FROM transactions t WHERE ${LIVE} AND kind = 'expense' ORDER BY base_cents DESC, id LIMIT ?`,
       )
       .bind(from, to, TOP_LIMIT),
+    linkTotals(db, 'transaction_participants', 'participant_id').bind(from, to),
   ]);
   const sum = (/** @type {string} */ kind) => totals.results.find((r) => r.kind === kind);
   return {
@@ -54,13 +68,10 @@ export async function periodReport(db, from, to, cpfCategoryId) {
       category_id: Number(r.category_id),
       cents: Number(r.cents),
     })),
-    byTag: byTag.results.map((r) => ({
-      tag_id: Number(r.tag_id),
-      cents: Number(r.cents),
-      count: Number(r.n),
-    })),
+    byTag: byTag.results.map(linkRow('tag_id')),
     byAccount: byAccount.results.map((r) => ({ account_id: Number(r.account_id), cents: Number(r.cents) })),
-    top: top.results.map(withTags),
+    top: top.results.map(withLinks),
+    byParticipant: byPerson.results.map(linkRow('participant_id')),
   };
 }
 

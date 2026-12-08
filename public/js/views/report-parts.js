@@ -67,24 +67,16 @@ function slices(rows) {
   return shown;
 }
 
-/** Donut next to the ranked list (the list carries names and numbers, so colour is never the only key). */
-export function categorySection(
-  /** @type {CatRow[]} */ rows,
-  /** @type {Range} */ range,
-  /** @type {Stack} */ stack,
-  title = '支出构成',
-) {
-  if (!rows.length) return [h('p', { class: 'empty muted' }, '这段时间没有支出')];
-  const total = rows.reduce((s, r) => s + r.cents, 0);
-  const open = (/** @type {number} */ id) => {
-    const row = rows.find((r) => r.id === id);
-    if (row) openCategory(row, range, stack);
-  };
-  const list = rows.map((r) => {
+/**
+ * Category rows ranked by amount: icon, name, share bar, amount and percent. Also used by the budget breakdown.
+ * @param {CatRow[]} rows @param {(row: CatRow) => void} onOpen
+ */
+export function rankedRows(rows, onOpen) {
+  return rows.map((r) => {
     const c = byId(store.categories, r.id);
     return h(
       'button',
-      { type: 'button', class: 'row cell', onclick: () => openCategory(r, range, stack) },
+      { type: 'button', class: 'row cell', onclick: () => onOpen(r) },
       badge(c?.icon ?? '', c?.color ?? ''),
       h(
         'span',
@@ -104,6 +96,22 @@ export function categorySection(
       ),
     );
   });
+}
+
+/** Donut next to the ranked list (the list carries names and numbers, so colour is never the only key). */
+export function categorySection(
+  /** @type {CatRow[]} */ rows,
+  /** @type {Range} */ range,
+  /** @type {Stack} */ stack,
+  title = '支出构成',
+) {
+  if (!rows.length) return [h('p', { class: 'empty muted' }, '这段时间没有支出')];
+  const total = rows.reduce((s, r) => s + r.cents, 0);
+  const open = (/** @type {number} */ id) => {
+    const row = rows.find((r) => r.id === id);
+    if (row) openCategory(row, range, stack);
+  };
+  const list = rankedRows(rows, (r) => openCategory(r, range, stack));
   return [
     h('h3', { class: 'group-header' }, title),
     h('div', { class: 'group donut-box' }, donut(slices(rows), { title: '支出', value: fmt(total) }, open)),
@@ -128,46 +136,50 @@ function openCategory(row, range, stack) {
   });
 }
 
-/** @param {{ tag_id: number, cents: number }[]} tags @param {Range} range @param {Stack} stack */
-export function tagSection(tags, range, stack) {
-  if (!tags.length) return [];
-  const rows = tags.map((t) => ({
-    id: t.tag_id,
-    label: `#${byId(store.tags, t.tag_id)?.name ?? '?'}`,
-    value: t.cents,
-    display: fmt(t.cents),
-  }));
+/**
+ * Horizontal bars; tapping a bar opens those entries in the period.
+ * @param {string} title @param {{ id: number, label: string, cents: number }[]} items
+ * @param {(id: number) => import('./records.js').Filters} filterFor @param {Range} range @param {Stack} stack
+ */
+function barSection(title, items, filterFor, range, stack) {
+  if (!items.length) return [];
+  const rows = items.map((x) => ({ id: x.id, label: x.label, value: x.cents, display: fmt(x.cents) }));
   const open = (/** @type {number} */ id) =>
-    stack.push(
-      recordsPage({ title: rows.find((r) => r.id === id)?.label, range, filters: { tag: String(id) } }),
-    );
+    stack.push(recordsPage({ title: rows.find((r) => r.id === id)?.label, range, filters: filterFor(id) }));
   return [
-    h('h3', { class: 'group-header' }, '按标签（一笔有多个标签时每个都算）'),
+    h('h3', { class: 'group-header' }, title),
     h('div', { class: 'group chart-box' }, hbars(rows, open)),
   ];
 }
 
+/** @param {{ tag_id: number, cents: number }[]} tags @param {Range} range @param {Stack} stack */
+export function tagSection(tags, range, stack) {
+  const items = tags.map((t) => ({
+    id: t.tag_id,
+    label: `#${byId(store.tags, t.tag_id)?.name ?? '?'}`,
+    cents: t.cents,
+  }));
+  return barSection('按标签（一笔有多个标签时每个都算）', items, (id) => ({ tag: String(id) }), range, stack);
+}
+
+/** @param {{ participant_id: number, cents: number }[]} people @param {Range} range @param {Stack} stack */
+export function participantSection(people, range, stack) {
+  const items = people.map((x) => {
+    const p = byId(store.participants, x.participant_id);
+    return { id: x.participant_id, label: p ? `${p.icon} ${p.name}`.trim() : '?', cents: x.cents };
+  });
+  const title = '按参与者支出（一笔有几个人，每人都算全额）';
+  return barSection(title, items, (id) => ({ participant: String(id), kind: 'expense' }), range, stack);
+}
+
 /** @param {{ account_id: number, cents: number }[]} accounts @param {Range} range @param {Stack} stack */
 export function accountSection(accounts, range, stack) {
-  if (!accounts.length) return [];
-  const rows = accounts.map((a) => ({
+  const items = accounts.map((a) => ({
     id: a.account_id,
     label: byId(store.accounts, a.account_id)?.name ?? '?',
-    value: a.cents,
-    display: fmt(a.cents),
+    cents: a.cents,
   }));
-  const open = (/** @type {number} */ id) =>
-    stack.push(
-      recordsPage({
-        title: rows.find((r) => r.id === id)?.label,
-        range,
-        filters: { account: String(id), kind: 'expense' },
-      }),
-    );
-  return [
-    h('h3', { class: 'group-header' }, '按账户支出'),
-    h('div', { class: 'group chart-box' }, hbars(rows, open)),
-  ];
+  return barSection('按账户支出', items, (id) => ({ account: String(id), kind: 'expense' }), range, stack);
 }
 
 /** @param {any[]} top @param {Stack} stack */

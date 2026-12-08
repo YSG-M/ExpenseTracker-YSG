@@ -17,8 +17,10 @@ test('migrations create every table of the data model', () => {
     'categories',
     'fx_rates',
     'login_fail',
+    'participants',
     'settings',
     'tags',
+    'transaction_participants',
     'transaction_tags',
     'transactions',
   ]);

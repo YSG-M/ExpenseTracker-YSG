@@ -80,6 +80,7 @@ test('checkEntry: category kind, archived refs, tags, transfer rules', () => {
     to_amount_cents: null,
     note: '',
     tag_ids: [],
+    participant_ids: [],
   };
   const refs = { account: acc(), toAccount: null, category: cat(), knownTagIds: new Set([5]) };
   assert.doesNotThrow(() => checkEntry(base, refs));

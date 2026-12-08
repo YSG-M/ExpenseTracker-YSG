@@ -254,3 +254,22 @@
   flex: none;
   accent-color: var(--tint);
 }
+
+/* "＋ 子分类" in the entry sheet */
+.chip-add {
+  color: var(--tint-text, var(--text2));
+  border-style: dashed;
+}
+.chip-form {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.chip-input {
+  width: 8em;
+  border: 0;
+  border-radius: 14px;
+  padding: 6px 10px;
+  background: var(--card);
+  font-size: 14px;
+}

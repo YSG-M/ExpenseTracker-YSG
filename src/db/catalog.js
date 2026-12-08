@@ -1,9 +1,9 @@
-// Shared SQL helpers for the sortable, archivable lists (accounts, categories, tags).
+// Shared SQL helpers for the sortable, archivable lists (accounts, categories, tags, participants).
 // Table names come only from the constants below, never from input.
 
 /** @typedef {import('../config.js').D1Database} D1Database */
 
-const TABLES = /** @type {const} */ (['accounts', 'categories', 'tags']);
+const TABLES = /** @type {const} */ (['accounts', 'categories', 'tags', 'participants']);
 /** @typedef {typeof TABLES[number]} Table */
 
 /** @param {Table} table */
@@ -37,7 +37,7 @@ export async function setArchived(db, table, id, archived) {
     .run();
 }
 
-/** Sets sort = position for the given ids, in one batch. @param {D1Database} db @param {'accounts' | 'categories'} table @param {number[]} ids */
+/** Sets sort = position for the given ids, in one batch. @param {D1Database} db @param {'accounts' | 'categories' | 'participants'} table @param {number[]} ids */
 export async function reorder(db, table, ids) {
   const sql = `UPDATE ${checked(table)} SET sort = ? WHERE id = ?`;
   await db.batch(ids.map((id, i) => db.prepare(sql).bind(i + 1, id)));

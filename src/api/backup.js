@@ -7,6 +7,7 @@ import { listEntries } from '../db/transactions.js';
 import { listCategories } from '../db/categories.js';
 import { listAccounts } from '../db/accounts.js';
 import { listTags } from '../db/tags.js';
+import { listParticipants } from '../db/participants.js';
 import { dumpAll, replaceAll } from '../db/backup.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
@@ -17,11 +18,12 @@ const MAX_RESTORE_BYTES = 5 * 1024 * 1024;
 /** GET ?from=&to= → CSV file. @param {Ctx} ctx */
 export async function csv({ url, config }) {
   const filter = cleanFilter(url.searchParams);
-  const [{ entries }, categories, accounts, tags] = await Promise.all([
+  const [{ entries }, categories, accounts, tags, people] = await Promise.all([
     listEntries(config.db, filter, MAX_CSV_ROWS),
     listCategories(config.db),
     listAccounts(config.db),
     listTags(config.db),
+    listParticipants(config.db),
   ]);
   const name = (/** @type {{ id: number, name: string }[]} */ list, /** @type {number | null} */ id) =>
     list.find((x) => x.id === id)?.name ?? '';
@@ -35,6 +37,8 @@ export async function csv({ url, config }) {
     },
     account: (/** @type {number} */ id) => name(accounts, id),
     tags: (/** @type {number[]} */ ids) => ids.map((id) => name(/** @type {any} */ (tags), id)).join(' '),
+    participants: (/** @type {number[]} */ ids) =>
+      ids.map((id) => name(/** @type {any} */ (people), id)).join(' '),
   };
   const rows = [...entries].reverse().map((e) => entryRow(e, names));
   return new Response(toCsv(rows), {

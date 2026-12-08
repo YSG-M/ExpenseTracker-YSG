@@ -1,8 +1,9 @@
-// Transaction (entry) persistence. Writes of an entry, its tags and its CPF twin go in one batch.
+// Transaction (entry) persistence. Writes of an entry, its tags, participants and CPF twin go in one batch.
 
 /** @typedef {import('../config.js').D1Database} D1Database */
 /** @typedef {import('../config.js').D1Statement} D1Statement */
 /** @typedef {import('../core/entries.js').EntryFilter} EntryFilter */
+/** @typedef {{ tag_ids: number[], participant_ids: number[] }} Links */
 
 const COLUMNS = [
   'kind',
@@ -29,17 +30,15 @@ export async function hasAnyTransaction(db) {
 }
 
 /**
- * An entry with its tag ids, deleted ones included.
+ * An entry with its tag and participant ids, deleted ones included.
  * @param {D1Database} db @param {number} id @returns {Promise<Record<string, any> | null>}
  */
 export async function getEntry(db, id) {
-  const row = await db.prepare('SELECT * FROM transactions WHERE id = ?').bind(id).first();
-  if (!row) return null;
-  const { results } = await db
-    .prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?')
+  const row = await db
+    .prepare(`SELECT t.*, ${LINK_COLS} FROM transactions t WHERE t.id = ?`)
     .bind(id)
-    .all();
-  return { ...row, tag_ids: results.map((r) => r.tag_id) };
+    .first();
+  return row ? withLinks(row) : null;
 }
 
 /** The CPF twin of a salary entry. @param {D1Database} db @param {number} id */
@@ -66,42 +65,65 @@ function updateStatement(db, id, row, now) {
   return db.prepare(sql).bind(...values(row), now, id);
 }
 
-/** @param {D1Database} db @param {number} id @param {number[]} tagIds */
-function tagStatements(db, id, tagIds) {
+/** Replaces an entry's tags and participants. @param {D1Database} db @param {number} id @param {Links} links */
+function linkStatements(db, id, links) {
   return [
     db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').bind(id),
-    ...tagIds.map((t) =>
+    db.prepare('DELETE FROM transaction_participants WHERE transaction_id = ?').bind(id),
+    ...links.tag_ids.map((t) =>
       db.prepare('INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').bind(id, t),
+    ),
+    ...links.participant_ids.map((p) =>
+      db
+        .prepare('INSERT INTO transaction_participants (transaction_id, participant_id) VALUES (?, ?)')
+        .bind(id, p),
     ),
   ];
 }
 
+/** The CPF twin has no tags but the same participants as its salary. @param {Links} links @returns {Links} */
+const twinLinks = (links) => ({ tag_ids: [], participant_ids: links.participant_ids });
+
 /**
- * Inserts an entry with explicit ids (read just before), its tags and its twin in one batch.
+ * Inserts an entry with explicit ids (read just before), its links and its twin in one batch.
  * A concurrent insert makes the batch fail on the primary key, all or nothing.
- * @param {D1Database} db @param {Record<string, any>} row @param {number[]} tagIds @param {Record<string, any> | null} twin
+ * @param {D1Database} db @param {Record<string, any>} row @param {Links} links @param {Record<string, any> | null} twin
  */
-export async function insertEntry(db, row, tagIds, twin, now = Date.now()) {
+export async function insertEntry(db, row, links, twin, now = Date.now()) {
   const id = await nextId(db);
   /** @type {D1Statement[]} */
-  const statements = [insertStatement(db, id, row, now), ...tagStatements(db, id, tagIds)];
-  if (twin) statements.push(insertStatement(db, id + 1, { ...twin, linked_id: id }, now));
+  const statements = [insertStatement(db, id, row, now), ...linkStatements(db, id, links)];
+  if (twin)
+    statements.push(
+      insertStatement(db, id + 1, { ...twin, linked_id: id }, now),
+      ...linkStatements(db, id + 1, twinLinks(links)),
+    );
   await db.batch(statements);
   return id;
 }
 
 /**
- * Updates an entry, replaces its tags, and inserts / updates / removes its twin, in one batch.
+ * Updates an entry, replaces its links, and inserts / updates / removes its twin, in one batch.
  * @param {D1Database} db @param {number} id
- * @param {{ row: Record<string, any>, tagIds: number[], twin: Record<string, any> | null, oldTwin: Record<string, any> | null }} change
+ * @param {{ row: Record<string, any>, links: Links, twin: Record<string, any> | null, oldTwin: Record<string, any> | null }} change
  */
-export async function updateEntry(db, id, { row, tagIds, twin, oldTwin }, now = Date.now()) {
+export async function updateEntry(db, id, { row, links, twin, oldTwin }, now = Date.now()) {
   /** @type {D1Statement[]} */
-  const statements = [updateStatement(db, id, row, now), ...tagStatements(db, id, tagIds)];
-  if (twin && oldTwin) statements.push(updateStatement(db, oldTwin.id, { ...twin, linked_id: id }, now));
-  if (twin && !oldTwin)
-    statements.push(insertStatement(db, await nextId(db), { ...twin, linked_id: id }, now));
-  if (!twin && oldTwin) statements.push(db.prepare('DELETE FROM transactions WHERE id = ?').bind(oldTwin.id));
+  const statements = [updateStatement(db, id, row, now), ...linkStatements(db, id, links)];
+  if (twin) {
+    const twinId = oldTwin ? oldTwin.id : await nextId(db);
+    const write = oldTwin ? updateStatement : insertStatement;
+    statements.push(
+      write(db, twinId, { ...twin, linked_id: id }, now),
+      ...linkStatements(db, twinId, twinLinks(links)),
+    );
+  } else if (oldTwin) {
+    const noLinks = { tag_ids: [], participant_ids: [] };
+    statements.push(
+      ...linkStatements(db, oldTwin.id, noLinks),
+      db.prepare('DELETE FROM transactions WHERE id = ?').bind(oldTwin.id),
+    );
+  }
   await db.batch(statements);
 }
 
@@ -135,6 +157,11 @@ function filterSql(f) {
     );
   if (f.tag_id)
     add('EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id = ?)', f.tag_id);
+  if (f.participant_id)
+    add(
+      'EXISTS (SELECT 1 FROM transaction_participants x WHERE x.transaction_id = t.id AND x.participant_id = ?)',
+      f.participant_id,
+    );
   if (f.account_id) add('(t.account_id = ? OR t.to_account_id = ?)', f.account_id, f.account_id);
   if (f.kind) add('t.kind = ?', f.kind);
   if (f.min_cents) add('t.base_cents >= ?', f.min_cents);
@@ -142,14 +169,19 @@ function filterSql(f) {
   return { where: where.join(' AND '), args };
 }
 
-/** SELECT column with the entry's tag ids as "1,2"; turn rows into objects with withTags(). */
-export const TAGS_COL =
-  '(SELECT group_concat(tag_id) FROM transaction_tags x WHERE x.transaction_id = t.id) AS tag_list';
+/** SELECT columns with the entry's tag and participant ids as "1,2"; turn rows into objects with withLinks(). */
+export const LINK_COLS = [
+  '(SELECT group_concat(tag_id) FROM transaction_tags x WHERE x.transaction_id = t.id) AS tag_list',
+  '(SELECT group_concat(participant_id) FROM transaction_participants x WHERE x.transaction_id = t.id) AS participant_list',
+].join(', ');
+
+const ids = (/** @type {unknown} */ list) => (list ? String(list).split(',').map(Number) : []);
 
 /** @param {Record<string, any>} row */
-export const withTags = ({ tag_list, ...row }) => ({
+export const withLinks = ({ tag_list, participant_list, ...row }) => ({
   ...row,
-  tag_ids: tag_list ? String(tag_list).split(',').map(Number) : [],
+  tag_ids: ids(tag_list),
+  participant_ids: ids(participant_list),
 });
 
 /** Entries matching a filter, newest first, plus base-currency totals. @param {D1Database} db @param {EntryFilter} f @param {number} limit */
@@ -158,7 +190,7 @@ export async function listEntries(db, f, limit) {
   const [list, totals] = await db.batch([
     db
       .prepare(
-        `SELECT t.*, ${TAGS_COL} FROM transactions t WHERE ${where} ORDER BY t.occurred_on DESC, t.id DESC LIMIT ?`,
+        `SELECT t.*, ${LINK_COLS} FROM transactions t WHERE ${where} ORDER BY t.occurred_on DESC, t.id DESC LIMIT ?`,
       )
       .bind(...args, limit + 1),
     db
@@ -168,7 +200,7 @@ export async function listEntries(db, f, limit) {
       .bind(...args),
   ]);
   return {
-    entries: list.results.slice(0, limit).map(withTags),
+    entries: list.results.slice(0, limit).map(withLinks),
     truncated: list.results.length > limit,
     totals: Object.fromEntries(totals.results.map((r) => [r.kind, { cents: r.cents, count: r.n }])),
   };
@@ -179,7 +211,7 @@ export async function recentEntries(db, limit, since) {
   const [list, cats] = await db.batch([
     db
       .prepare(
-        `SELECT t.*, ${TAGS_COL} FROM transactions t WHERE t.deleted_at IS NULL ORDER BY t.occurred_on DESC, t.id DESC LIMIT ?`,
+        `SELECT t.*, ${LINK_COLS} FROM transactions t WHERE t.deleted_at IS NULL ORDER BY t.occurred_on DESC, t.id DESC LIMIT ?`,
       )
       .bind(limit),
     db
@@ -188,7 +220,10 @@ export async function recentEntries(db, limit, since) {
       )
       .bind(since),
   ]);
-  return { entries: list.results.map(withTags), recent_category_ids: cats.results.map((r) => r.category_id) };
+  return {
+    entries: list.results.map(withLinks),
+    recent_category_ids: cats.results.map((r) => r.category_id),
+  };
 }
 
 /** Per-account balance changes from live entries (an account id may appear twice). @param {D1Database} db */

@@ -5,6 +5,7 @@ import { call } from './api.js';
  * @typedef {{ id: number, kind: 'expense' | 'income', parent_id: number | null, name: string, icon: string, color: string, sort: number, archived: boolean }} Category
  * @typedef {{ id: number, name: string, type: string, currency: string, opening_cents: number, icon: string, color: string, sort: number, archived: boolean }} Account
  * @typedef {{ id: number, name: string, color: string, archived: boolean }} Tag
+ * @typedef {{ id: number, name: string, icon: string, color: string, sort: number, archived: boolean }} Participant
  * @typedef {{ base_currency: string, cpf_rate: number, salary_category_id: number, cpf_category_id: number }} Settings
  */
 
@@ -12,6 +13,7 @@ export const store = {
   /** @type {Category[]} */ categories: [],
   /** @type {Account[]} */ accounts: [],
   /** @type {Tag[]} */ tags: [],
+  /** @type {Participant[]} */ participants: [],
   /** @type {Settings} */ settings: {
     base_currency: 'SGD',
     cpf_rate: 0.2,
@@ -22,9 +24,9 @@ export const store = {
   /** @type {number[]} most-used categories, recent first */ recentCategoryIds: [],
 };
 
-/** @param {...('categories' | 'accounts' | 'tags' | 'settings')} parts none = all */
+/** @param {...('categories' | 'accounts' | 'tags' | 'participants' | 'settings')} parts none = all */
 export async function refresh(...parts) {
-  const want = parts.length ? parts : ['categories', 'accounts', 'tags', 'settings'];
+  const want = parts.length ? parts : ['categories', 'accounts', 'tags', 'participants', 'settings'];
   await Promise.all(
     want.map(async (part) => {
       const data = await call('GET', `/api/${part}`);

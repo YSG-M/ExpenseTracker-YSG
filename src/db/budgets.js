@@ -92,16 +92,24 @@ export async function monthAmounts(db, month) {
   return new Map(results.map((r) => [Number(r.budget_id), Number(r.amount_cents)]));
 }
 
-/** Expense base cents per category between two dates (live entries only). */
+/** Fixed SQL per day filter (%w: 0 = Sunday, 6 = Saturday). */
+const DAYS_SQL = {
+  all: '',
+  weekday: "AND strftime('%w', occurred_on) NOT IN ('0', '6')",
+  weekend: "AND strftime('%w', occurred_on) IN ('0', '6')",
+};
+
+/** Expense base cents per category between two dates (live entries only), optionally weekdays / weekends only. */
 export async function expenseByCategory(
   /** @type {D1Database} */ db,
   /** @type {string} */ from,
   /** @type {string} */ to,
+  /** @type {'all' | 'weekday' | 'weekend'} */ days = 'all',
 ) {
   const { results } = await db
     .prepare(
       `SELECT category_id, SUM(base_cents) AS cents FROM transactions
-       WHERE deleted_at IS NULL AND kind = 'expense' AND occurred_on BETWEEN ? AND ?
+       WHERE deleted_at IS NULL AND kind = 'expense' AND occurred_on BETWEEN ? AND ? ${DAYS_SQL[days]}
        GROUP BY category_id`,
     )
     .bind(from, to)

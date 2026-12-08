@@ -205,3 +205,6 @@
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
   font-variant-numeric: tabular-nums;
 }
+.breakdown-total {
+  margin: 10px 4px 0;
+}

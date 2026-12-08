@@ -1,0 +1,91 @@
+// 设置 › 参与者: who took part in an entry (names only, not logins). Add, edit, reorder, archive / restore.
+import { call } from '../api.js';
+import { store, refresh } from '../store.js';
+import { h, badge } from '../ui/dom.js';
+import { openSheet, dangerButton } from '../ui/sheet.js';
+import { textField, swatchField, group } from '../ui/fields.js';
+import { moveButtons } from '../ui/reorder.js';
+import { toast } from '../ui/toast.js';
+
+/** @typedef {import('../store.js').Participant} Participant */
+/** @typedef {import('../ui/nav.js').Stack} Stack */
+
+/** @param {Participant} p */
+const avatar = (p) => badge(p.icon || p.name.slice(0, 1), p.color);
+
+/** @type {import('../ui/nav.js').Page} */
+export const participantsPage = {
+  title: '参与者',
+  action: { label: '＋', aria: '添加参与者', run: (stack) => editParticipant(null, stack) },
+  async render(content, stack) {
+    await refresh('participants');
+    const active = store.participants.filter((p) => !p.archived);
+    const archived = store.participants.filter((p) => p.archived);
+    const ids = active.map((p) => p.id);
+    const rows = active.map((p, i) =>
+      h(
+        'button',
+        { type: 'button', class: 'row cell', onclick: () => editParticipant(p, stack) },
+        avatar(p),
+        h('span', { class: 'cell-main' }, p.name, i === 0 ? h('span', { class: 'chip' }, '默认') : null),
+        moveButtons(ids, i, (next) => saveOrder(next, stack)),
+      ),
+    );
+    content.append(
+      ...group('', rows.length ? rows : [h('p', { class: 'row muted' }, '还没有参与者')]),
+      h('p', { class: 'group-footer' }, '记一笔时默认选中排第一的人。只是记录，不会分摊金额，也不需要登录。'),
+      ...(archived.length
+        ? group(
+            '已归档（点一下恢复）',
+            archived.map((p) =>
+              h(
+                'button',
+                { type: 'button', class: 'row cell muted', onclick: () => setArchived(p.id, false, stack) },
+                avatar(p),
+                p.name,
+              ),
+            ),
+          )
+        : []),
+    );
+  },
+};
+
+/** @param {number[]} ids @param {Stack} stack */
+async function saveOrder(ids, stack) {
+  await call('POST', '/api/participants/sort', { ids });
+  stack.refresh();
+}
+
+/** @param {number} id @param {boolean} archived @param {Stack} stack */
+async function setArchived(id, archived, stack) {
+  await call('POST', `/api/participants/${id}/archive`, { archived });
+  toast(archived ? '已归档' : '已恢复');
+  stack.refresh();
+}
+
+/** @param {Participant | null} p @param {Stack} stack */
+function editParticipant(p, stack) {
+  const name = textField('名称', p?.name ?? '', { maxlength: 20, placeholder: '如 老婆、孩子、朋友A' });
+  const icon = textField('图标', p?.icon ?? '', { maxlength: 16, placeholder: '一个表情，如 👩' });
+  const color = swatchField(p?.color ?? '');
+  const close = openSheet({
+    title: p ? '编辑参与者' : '新参与者',
+    body: [
+      ...group('', [name.el, icon.el]),
+      ...group('颜色', [color.el]),
+      ...(p
+        ? group('', [dangerButton('归档', async () => (close(), await setArchived(p.id, true, stack)))])
+        : []),
+    ],
+    async onSave() {
+      await call(p ? 'PUT' : 'POST', p ? `/api/participants/${p.id}` : '/api/participants', {
+        name: name.value(),
+        icon: icon.value(),
+        color: color.value(),
+      });
+      toast('已保存');
+      stack.refresh();
+    },
+  });
+}

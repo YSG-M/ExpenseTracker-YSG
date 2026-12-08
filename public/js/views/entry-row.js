@@ -1,4 +1,4 @@
-// One entry in a list: icon, category (or "A → B" for transfers), note, tags, signed amount.
+// One entry in a list: icon, category (or "A → B" for transfers), note, tags, participants, signed amount.
 import { store, byId } from '../store.js';
 import { h, badge } from '../ui/dom.js';
 import { formatCents } from '../../shared/money.js';
@@ -6,7 +6,7 @@ import { formatCents } from '../../shared/money.js';
 /**
  * @typedef {{ id: number, kind: 'expense' | 'income' | 'transfer', account_id: number, to_account_id: number | null,
  *   amount_cents: number, to_amount_cents: number | null, currency: string, base_cents: number, occurred_on: string,
- *   category_id: number | null, note: string, linked_id: number | null, tag_ids: number[] }} Entry
+ *   category_id: number | null, note: string, linked_id: number | null, tag_ids: number[], participant_ids?: number[] }} Entry
  */
 
 /** @param {Entry} e */
@@ -22,8 +22,10 @@ function title(e) {
 /** @param {Entry} e */
 function subtitle(e) {
   const tags = e.tag_ids.map((id) => byId(store.tags, id)?.name).filter(Boolean);
+  const people = (e.participant_ids ?? []).map((id) => byId(store.participants, id)).filter(Boolean);
+  const who = people.map((p) => `${p?.icon} ${p?.name}`.trim()).join(' ');
   const account = e.kind === 'transfer' ? '' : byId(store.accounts, e.account_id)?.name;
-  return [e.note, ...tags.map((t) => `#${t}`), account].filter(Boolean).join(' · ');
+  return [e.note, ...tags.map((t) => `#${t}`), who, account].filter(Boolean).join(' · ');
 }
 
 /** @param {Entry} e */

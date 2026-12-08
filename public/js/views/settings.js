@@ -8,6 +8,7 @@ import { toast } from '../ui/toast.js';
 import { CURRENCIES } from '../../shared/currencies.js';
 import { categoriesPage } from './settings-categories.js';
 import { tagsPage } from './settings-tags.js';
+import { participantsPage } from './settings-participants.js';
 import { ratesPage } from './settings-rates.js';
 import { budgetsPage } from './settings-budgets.js';
 import { backupPage } from './settings-backup.js';
@@ -33,6 +34,9 @@ export const settingsPage = {
       ...group('', [
         linkRow('分类', `${activeCats} 个`, () => stack.push(categoriesPage)),
         linkRow('标签', `${store.tags.filter((t) => !t.archived).length} 个`, () => stack.push(tagsPage)),
+        linkRow('参与者', `${store.participants.filter((p) => !p.archived).length} 人`, () =>
+          stack.push(participantsPage),
+        ),
         linkRow('预算', '', () => stack.push(budgetsPage)),
         linkRow('导出与备份', 'CSV / JSON', () => stack.push(backupPage)),
       ]),

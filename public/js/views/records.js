@@ -11,7 +11,7 @@ import { entryRow } from './entry-row.js';
 import { openEntrySheet } from './entry-sheet.js';
 
 /** @typedef {import('./entry-row.js').Entry} Entry */
-/** @typedef {{ category?: string, tag?: string, account?: string, kind?: string, min?: string, max?: string }} Filters */
+/** @typedef {{ category?: string, tag?: string, participant?: string, account?: string, kind?: string, min?: string, max?: string }} Filters */
 
 /** range: a fixed from–to (report drill-down) instead of the month switcher. @param {{ title?: string, filters?: Filters, range?: { from: string, to: string } }} [preset] @returns {import('../ui/nav.js').Page} */
 export function recordsPage(preset = {}) {
@@ -138,6 +138,7 @@ function openFilters(view, stack) {
   ];
   const category = selectField('分类', opt(store.categories.filter((c) => !c.archived)), f.category ?? '');
   const tag = selectField('标签', opt(store.tags), f.tag ?? '');
+  const participant = selectField('参与者', opt(store.participants), f.participant ?? '');
   const account = selectField('账户', opt(store.accounts), f.account ?? '');
   const kind = selectField(
     '类型',
@@ -154,7 +155,7 @@ function openFilters(view, stack) {
   const close = openSheet({
     title: '筛选',
     body: [
-      ...group('', [category.el, tag.el, account.el, kind.el, min.el, max.el]),
+      ...group('', [category.el, tag.el, participant.el, account.el, kind.el, min.el, max.el]),
       h(
         'button',
         {
@@ -169,6 +170,7 @@ function openFilters(view, stack) {
       view.filters = {
         category: category.value(),
         tag: tag.value(),
+        participant: participant.value(),
         account: account.value(),
         kind: kind.value(),
         min: min.value(),

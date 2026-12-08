@@ -9,6 +9,7 @@ import { dayGroups } from './records.js';
 import { openEntrySheet } from './entry-sheet.js';
 import { budgetCards } from './budget-cards.js';
 import { budgetsPage } from './settings-budgets.js';
+import { homeSumLine } from './home-sum.js';
 
 /** @type {import('../ui/nav.js').Page} */
 export const homePage = {
@@ -17,10 +18,11 @@ export const homePage = {
   async render(content, stack) {
     const month = localToday().slice(0, 7);
     const { from, to } = monthRange(month);
-    const [{ totals }, recent, budgets] = await Promise.all([
+    const [{ totals }, recent, budgets, sumLine] = await Promise.all([
       call('GET', `/api/transactions?from=${from}&to=${to}`),
       loadRecent(),
       budgetCards(() => stack.push(budgetsPage)),
+      homeSumLine(month, stack),
     ]);
     const base = store.settings.base_currency;
     const out = totals.expense?.cents ?? 0;
@@ -36,6 +38,7 @@ export const homePage = {
           { class: 'muted small' },
           `收入 ${formatCents(inc, base)} · 结余 ${formatCents(inc - out, base)}`,
         ),
+        sumLine,
       ),
       h(
         'button',

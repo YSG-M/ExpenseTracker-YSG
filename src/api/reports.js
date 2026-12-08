@@ -1,4 +1,4 @@
-// Report endpoints: one period (summary, categories, tags, accounts, top entries) and the monthly trend.
+// Report endpoints: one period (summary, categories, tags, participants, accounts, top entries) and the monthly trend.
 import { json } from '../http.js';
 import { cleanPeriod, cleanTrend, summarize, rollUp, trend as trendRows } from '../core/report.js';
 import { parseSettings } from '../core/settings.js';
@@ -22,6 +22,7 @@ export async function summary({ url, config }) {
     summary: summarize(data.totals, period),
     categories: rollUp(data.byCategory, categories),
     tags: data.byTag,
+    participants: data.byParticipant,
     accounts: data.byAccount,
     top: data.top,
   });

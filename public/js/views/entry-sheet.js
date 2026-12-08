@@ -1,4 +1,4 @@
-// The add / edit sheet: type, amount pad, category, account, currency, date, note, tags, transfer.
+// The add / edit sheet: type, amount pad, category, account, currency, date, note, tags, participants, transfer.
 import { call, ApiError } from '../api.js';
 import { store, byId } from '../store.js';
 import { h, errorText } from '../ui/dom.js';
@@ -10,7 +10,13 @@ import { centsToInput } from '../ui/format.js';
 import { CURRENCIES } from '../../shared/currencies.js';
 import { localToday } from '../../shared/period.js';
 import { convertCents } from '../../shared/money.js';
-import { categoryPicker, tagPicker, accountSelect } from './entry-parts.js';
+import {
+  categoryPicker,
+  tagPicker,
+  participantPicker,
+  defaultParticipantIds,
+  accountSelect,
+} from './entry-parts.js';
 import { rateLine, toBase, clearRates } from './entry-rate.js';
 
 /** @typedef {import('./entry-row.js').Entry} Entry */
@@ -32,6 +38,7 @@ function initialState({ entry, preset = {} }) {
     to_account_id: /** @type {number | null} */ (null),
     category_id: /** @type {number | null} */ (null),
     tag_ids: /** @type {number[]} */ ([]),
+    participant_ids: entry ? [] : defaultParticipantIds(),
   };
   const given = Object.fromEntries(
     Object.entries(src).filter(([k, v]) => k in defaults && v !== undefined && v !== null),
@@ -151,7 +158,7 @@ async function save(opts, body, rate) {
   }
 }
 
-/** Expense / income: category grid, account, tags. */
+/** Expense / income: category grid, account, tags, participants. */
 function categoryFields(
   /** @type {ReturnType<typeof initialState>} */ state,
   /** @type {any} */ currency,
@@ -165,16 +172,28 @@ function categoryFields(
   );
   const account = accountSelect('账户', state.account_id);
   const tags = tagPicker(state.tag_ids);
+  const people = participantPicker(state.participant_ids);
   account.select.addEventListener('change', () => {
     state.account_id = Number(account.value());
     currency.select.value = byId(store.accounts, state.account_id)?.currency ?? currency.value();
     refresh();
   });
   return {
-    el: [picker.el, ...group('', [account.el]), tags.el],
+    el: [
+      picker.el,
+      ...group('', [account.el]),
+      tags.el,
+      h('h3', { class: 'group-header' }, '参与者'),
+      people.el,
+    ],
     read: () => (
       (state.category_id = picker.value()),
-      { category_id: picker.value(), account_id: Number(account.value()), tag_ids: tags.value() }
+      {
+        category_id: picker.value(),
+        account_id: Number(account.value()),
+        tag_ids: tags.value(),
+        participant_ids: people.value(),
+      }
     ),
   };
 }

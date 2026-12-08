@@ -15,7 +15,7 @@ test('#11 #12 month report: totals equal the entries, tags count under each tag,
   const { call } = await createClient();
   const a = (await call('POST', '/api/tags', { name: '旅行' })).body.tag.id;
   const b = (await call('POST', '/api/tags', { name: '报销' })).body.tag.id;
-  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '早餐', parent_id: 1 })).body
+  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '夜宵', parent_id: 1 })).body
     .category.id;
   await call('POST', '/api/transactions', entry({ amount: '30', tag_ids: [a, b] }));
   await call('POST', '/api/transactions', entry({ amount: '10', category_id: child }));

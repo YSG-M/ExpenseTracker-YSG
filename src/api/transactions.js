@@ -9,6 +9,7 @@ import { convertCents } from '../../public/shared/money.js';
 import { getRow } from '../db/catalog.js';
 import { readSettings } from '../db/settings.js';
 import { allTagIds } from '../db/tags.js';
+import { allParticipantIds } from '../db/participants.js';
 import { resolveRate, saveRateStatement } from '../db/fx.js';
 import { tryFetchDate } from '../jobs/fx-update.js';
 import * as repo from '../db/transactions.js';
@@ -40,7 +41,7 @@ async function price(db, settings, e, account) {
   const fxRate = await requireRate(db, base, e.currency, e.occurred_on);
   const accountRate =
     account.currency === e.currency ? fxRate : await requireRate(db, base, account.currency, e.occurred_on);
-  const { tag_ids: _tags, ...fields } = e;
+  const { tag_ids: _tags, participant_ids: _people, ...fields } = e;
   return {
     ...fields,
     fx_rate: fxRate,
@@ -65,6 +66,7 @@ async function prepare(db, input, before) {
       : null,
     category: raw.category_id ? /** @type {any} */ (await getRow(db, 'categories', raw.category_id)) : null,
     knownTagIds: await allTagIds(db),
+    knownParticipantIds: await allParticipantIds(db),
     before,
   });
   if (input.manual_rate) {
@@ -79,7 +81,8 @@ async function prepare(db, input, before) {
     await saveRateStatement(db, row).run();
   }
   const row = await price(db, settings, e, /** @type {Account} */ (account));
-  return { row, tagIds: e.tag_ids, twin: cpfTwin(row, settings) };
+  const links = { tag_ids: e.tag_ids, participant_ids: e.participant_ids };
+  return { row, links, twin: cpfTwin(row, settings) };
 }
 
 /** @param {D1Database} db @param {number} id */
@@ -108,17 +111,17 @@ export async function get({ config, params }) {
 
 /** @param {Ctx} ctx */
 export async function create({ request, config }) {
-  const { row, tagIds, twin } = await prepare(config.db, await readJson(request), null);
-  const id = await repo.insertEntry(config.db, row, tagIds, twin);
+  const { row, links, twin } = await prepare(config.db, await readJson(request), null);
+  const id = await repo.insertEntry(config.db, row, links, twin);
   return json({ entry: await repo.getEntry(config.db, id), cpf_added: Boolean(twin) }, 201);
 }
 
 /** @param {Ctx} ctx */
 export async function update({ request, config, params }) {
   const before = await editableEntry(config.db, params.id);
-  const { row, tagIds, twin } = await prepare(config.db, await readJson(request), before);
+  const { row, links, twin } = await prepare(config.db, await readJson(request), before);
   const oldTwin = await repo.findTwin(config.db, before.id);
-  await repo.updateEntry(config.db, before.id, { row, tagIds, twin, oldTwin });
+  await repo.updateEntry(config.db, before.id, { row, links, twin, oldTwin });
   return json({ entry: await repo.getEntry(config.db, before.id), cpf_added: Boolean(twin) });
 }
 

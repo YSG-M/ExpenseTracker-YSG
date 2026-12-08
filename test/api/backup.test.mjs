@@ -17,7 +17,7 @@ const report = '/api/reports/summary?from=2026-01-01&to=2026-12-31&today=2026-12
 
 async function seed(call) {
   const tag = (await call('POST', '/api/tags', { name: '旅行' })).body.tag.id;
-  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '早餐', parent_id: 1 })).body
+  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '夜宵', parent_id: 1 })).body
     .category.id;
   await call(
     'POST',
@@ -124,9 +124,12 @@ test('#14 CSV: BOM, Chinese header, formula injection neutralised, transfers mar
     .replace(/^\uFEFF/, '')
     .trim()
     .split('\r\n');
-  assert.equal(lines[0], '"日期","类型","分类","子分类","账户","金额","币种","主币种金额","标签","备注"');
+  assert.equal(
+    lines[0],
+    '"日期","类型","分类","子分类","账户","金额","币种","主币种金额","标签","参与者","备注"',
+  );
   assert.ok(lines.some((l) => l.includes(`"'=SUM(A1) ""quote"""`)));
-  assert.ok(lines.some((l) => l.includes('"餐饮","早餐"')));
+  assert.ok(lines.some((l) => l.includes('"餐饮","夜宵"')));
   assert.ok(lines.some((l) => l.includes('"转账"') && l.includes('银行卡 → 现金')));
   assert.ok(lines.some((l) => l.includes('"CPF（自动）"') && l.includes(',-1000,')));
   assert.equal(lines.length, 1 + 5); // 2 expenses, salary, CPF, transfer

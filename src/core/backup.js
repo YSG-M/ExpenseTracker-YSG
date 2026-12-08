@@ -1,7 +1,9 @@
 // Full JSON backup format and its validation. Pure.
 // Column specs mirror migrations/: i = integer, I = integer or null, r = number, t = text, T = text or null.
 
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
+/** Tables added after version 1; a version-1 file restores them empty. */
+const ADDED_IN_V2 = ['participants', 'transaction_participants'];
 export const MAX_ROWS = 200_000;
 
 /** Insert order: parents before children (foreign keys). */
@@ -31,6 +33,7 @@ export const TABLES = /** @type {const} */ ({
     created_at: 'i',
   },
   tags: { id: 'i', name: 't', color: 't', archived: 'i', created_at: 'i' },
+  participants: { id: 'i', name: 't', icon: 't', color: 't', sort: 'i', archived: 'i', created_at: 'i' },
   transactions: {
     id: 'i',
     kind: 't',
@@ -51,6 +54,7 @@ export const TABLES = /** @type {const} */ ({
     account_cents: 'i',
   },
   transaction_tags: { transaction_id: 'i', tag_id: 'i' },
+  transaction_participants: { transaction_id: 'i', participant_id: 'i' },
   budgets: { id: 'i', name: 't', amount_cents: 'i', sort: 'i', archived: 'i', created_at: 'i' },
   budget_categories: { budget_id: 'i', category_id: 'i' },
   budget_months: { budget_id: 'i', month: 't', amount_cents: 'i' },
@@ -70,16 +74,23 @@ const CHECK = {
 /** Throws Error('...') naming the first problem. Returns the tables in insert order. @param {unknown} data */
 export function validateBackup(data) {
   const obj = /** @type {Record<string, any>} */ (data && typeof data === 'object' ? data : {});
-  if (obj.app !== 'ledger' || obj.version !== BACKUP_VERSION) throw new Error('不是这个 App 的备份文件');
+  if (obj.app !== 'ledger' || ![1, BACKUP_VERSION].includes(obj.version))
+    throw new Error('不是这个 App 的备份文件');
   if (!obj.tables || typeof obj.tables !== 'object') throw new Error('缺少数据');
   /** @type {Record<string, Record<string, unknown>[]>} */
   const out = {};
   for (const [table, spec] of Object.entries(TABLES)) {
-    const rows = obj.tables[table];
+    const rows = tableRows(obj, table);
     if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw new Error(`${table} 不对`);
     out[table] = rows.map((row, i) => checkRow(table, spec, row, i));
   }
   return sortForInsert(out);
+}
+
+/** A table's rows; a version-1 file may lack the tables added later. @param {Record<string, any>} obj @param {string} table */
+function tableRows(obj, table) {
+  if (obj.tables[table] === undefined && obj.version === 1 && ADDED_IN_V2.includes(table)) return [];
+  return obj.tables[table];
 }
 
 /** @param {string} table @param {Record<string, string>} spec @param {unknown} row @param {number} i */

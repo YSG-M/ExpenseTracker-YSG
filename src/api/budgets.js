@@ -1,7 +1,8 @@
-// Budget endpoints: definitions (list, create, edit, archive, one-month amount) and monthly progress.
+// Budget endpoints: definitions (list, create, edit, archive, one-month amount), monthly progress, breakdown.
 import { json, readJson, found } from '../http.js';
 import * as v from '../core/validate.js';
-import { cleanBudget, monthProgress } from '../core/budget.js';
+import { cleanBudget, monthProgress, coveredCategories } from '../core/budget.js';
+import { cleanDays, rollUp } from '../core/report.js';
 import { isMonth, monthRange } from '../../public/shared/period.js';
 import { listCategories } from '../db/categories.js';
 import * as repo from '../db/budgets.js';
@@ -64,5 +65,29 @@ export async function progress({ url, config }) {
   return json({
     month: m,
     budgets: monthProgress(budgets, spent, overrides, categories, { month: m, today }),
+  });
+}
+
+/**
+ * GET /api/budgets/:id/breakdown?month=YYYY-MM&days=all|weekday|weekend → the budget's expense per category
+ * (top level, children for drill-down) in that month.
+ * @param {Ctx} ctx
+ */
+export async function breakdown({ url, config, params }) {
+  const budget = found(await repo.getBudget(config.db, params.id), '预算');
+  const m = month(url.searchParams.get('month'));
+  const days = cleanDays(url.searchParams.get('days'));
+  const { from, to } = monthRange(m);
+  const [categories, spent] = await Promise.all([
+    listCategories(config.db),
+    repo.expenseByCategory(config.db, from, to, days),
+  ]);
+  const covered = coveredCategories(budget.category_ids, categories);
+  const rows = spent.filter((s) => covered.has(s.category_id));
+  return json({
+    month: m,
+    days,
+    total_cents: rows.reduce((t, r) => t + r.cents, 0),
+    categories: rollUp(rows, categories),
   });
 }

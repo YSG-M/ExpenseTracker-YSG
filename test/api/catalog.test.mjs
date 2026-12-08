@@ -10,7 +10,12 @@ test('#1 first run has default accounts, categories and settings', async () => {
     ['现金', '银行卡', 'CPF'],
   );
   const cats = (await call('GET', '/api/categories')).body.categories;
-  assert.equal(cats.filter((c) => c.kind === 'expense').length, 13);
+  assert.equal(cats.filter((c) => c.kind === 'expense' && c.parent_id === null).length, 13);
+  // 0005 presets: 餐饮 has five sub-categories
+  assert.deepEqual(
+    cats.filter((c) => c.parent_id === 1).map((c) => c.name),
+    ['早餐', '午餐', '晚餐', '零食饮料', '买菜'],
+  );
   assert.equal(cats.filter((c) => c.kind === 'income').length, 5);
   const { settings, base_locked } = (await call('GET', '/api/settings')).body;
   assert.equal(settings.base_currency, 'SGD');
@@ -24,14 +29,14 @@ test('categories: create child, reject duplicates and third level, edit, reorder
   const { call } = await createClient();
   const child = await call('POST', '/api/categories', {
     kind: 'expense',
-    name: '早餐',
+    name: '夜宵',
     icon: '🥐',
     parent_id: 1,
   });
   assert.equal(child.status, 201);
   assert.equal(child.body.category.parent_id, 1);
   assert.equal(
-    (await call('POST', '/api/categories', { kind: 'expense', name: '早餐', parent_id: 1 })).status,
+    (await call('POST', '/api/categories', { kind: 'expense', name: '夜宵', parent_id: 1 })).status,
     400,
   );
   const third = await call('POST', '/api/categories', {
@@ -54,22 +59,22 @@ test('categories: create child, reject duplicates and third level, edit, reorder
 
 test('#8 merge moves entries and budget links, then archives the source', async () => {
   const { call, db } = await createClient();
-  insertEntry(db, { category: 3 });
-  insertEntry(db, { category: 3 });
+  insertEntry(db, { category: 9 });
+  insertEntry(db, { category: 9 });
   db.sqlite.exec("INSERT INTO budgets (name, amount_cents, created_at) VALUES ('生活费', 80000, 0)");
-  db.sqlite.exec('INSERT INTO budget_categories VALUES (1, 3)');
-  const res = await call('POST', '/api/categories/3/merge', { into: 4 });
+  db.sqlite.exec('INSERT INTO budget_categories VALUES (1, 9)');
+  const res = await call('POST', '/api/categories/9/merge', { into: 10 });
   assert.equal(res.status, 200);
-  assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM transactions WHERE category_id = 4').get().n, 2);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM transactions WHERE category_id = 10').get().n, 2);
   assert.deepEqual(
     db.sqlite
       .prepare('SELECT category_id FROM budget_categories')
       .all()
       .map((r) => r.category_id),
-    [4],
+    [10],
   );
   const cats = (await call('GET', '/api/categories')).body.categories;
-  assert.equal(cats.find((c) => c.id === 3).archived, true);
+  assert.equal(cats.find((c) => c.id === 9).archived, true);
 });
 
 test('protected categories cannot be archived; restore works', async () => {
@@ -77,8 +82,8 @@ test('protected categories cannot be archived; restore works', async () => {
   const { settings } = (await call('GET', '/api/settings')).body;
   const res = await call('POST', `/api/categories/${settings.cpf_category_id}/archive`, { archived: true });
   assert.equal(res.status, 400);
-  assert.equal((await call('POST', '/api/categories/2/archive', { archived: true })).status, 200);
-  assert.equal((await call('POST', '/api/categories/2/archive', { archived: false })).status, 200);
+  assert.equal((await call('POST', '/api/categories/11/archive', { archived: true })).status, 200);
+  assert.equal((await call('POST', '/api/categories/11/archive', { archived: false })).status, 200);
 });
 
 test('tags: create, duplicate is 409, rename, archive', async () => {

@@ -3,6 +3,7 @@ import * as v from './validate.js';
 
 export const ENTRY_KINDS = /** @type {const} */ (['expense', 'income', 'transfer']);
 const MAX_TAGS = 10;
+const MAX_PARTICIPANTS = 20;
 const MAX_SEARCH = 15;
 // D1 limits LIKE patterns to 50 bytes: the pattern adds two % and escapes, so the text gets 40.
 const MAX_SEARCH_BYTES = 40;
@@ -20,6 +21,7 @@ export const MAX_LIST = 2000;
  * @property {number | null} to_amount_cents
  * @property {string} note
  * @property {number[]} tag_ids
+ * @property {number[]} participant_ids
  *
  * @typedef {import('./accounts.js').Account} Account
  * @typedef {import('./categories.js').Category} Category
@@ -30,6 +32,8 @@ export function cleanEntry(input) {
   const kind = v.oneOf(input.kind, ENTRY_KINDS, '类型');
   const transfer = kind === 'transfer';
   const tagIds = input.tag_ids === undefined ? [] : v.idList(input.tag_ids, '标签', MAX_TAGS);
+  const people =
+    input.participant_ids === undefined ? [] : v.idList(input.participant_ids, '参与者', MAX_PARTICIPANTS);
   return {
     kind,
     account_id: v.id(input.account_id, '账户'),
@@ -41,6 +45,7 @@ export function cleanEntry(input) {
     to_amount_cents: transfer && input.to_amount ? v.amount(input.to_amount, '到账金额') : null,
     note: v.text(input.note, '备注'),
     tag_ids: transfer ? [] : tagIds,
+    participant_ids: transfer ? [] : people,
   };
 }
 
@@ -48,12 +53,16 @@ export function cleanEntry(input) {
  * Checks the entry against the accounts, category and tags it points to. `before` is the stored
  * entry when editing; references it already had may be archived, new ones may not.
  * @param {EntryInput} e
- * @param {{ account: Account | null, toAccount: Account | null, category: Category | null, knownTagIds: Set<number>, before?: Record<string, any> | null }} refs
+ * @param {{ account: Account | null, toAccount: Account | null, category: Category | null, knownTagIds: Set<number>, knownParticipantIds?: Set<number>, before?: Record<string, any> | null }} refs
  * @returns {EntryInput} the entry with to_amount_cents settled for transfers
  */
-export function checkEntry(e, { account, toAccount, category, knownTagIds, before = null }) {
+export function checkEntry(
+  e,
+  { account, toAccount, category, knownTagIds, knownParticipantIds = new Set(), before = null },
+) {
   checkUsable(account, before?.account_id, '账户');
   if (e.tag_ids.some((id) => !knownTagIds.has(id))) throw new v.ValidationError('标签不存在');
+  if (e.participant_ids.some((id) => !knownParticipantIds.has(id))) throw new v.ValidationError('参与者不对');
   if (e.kind !== 'transfer') {
     checkUsable(category, before?.category_id, '分类');
     if (category?.kind !== e.kind) throw new v.ValidationError('分类和类型不一致');
@@ -85,6 +94,7 @@ function checkUsable(row, beforeId, label) {
  * @property {string} q
  * @property {number | null} category_id
  * @property {number | null} tag_id
+ * @property {number | null} participant_id
  * @property {number | null} account_id
  * @property {'expense' | 'income' | 'transfer' | null} kind
  * @property {number | null} min_cents  base currency
@@ -101,6 +111,7 @@ export function cleanFilter(p) {
     q: v.text(p.get('q'), '搜索词', { max: MAX_SEARCH }),
     category_id: opt('category', (x) => v.id(x, '分类')),
     tag_id: opt('tag', (x) => v.id(x, '标签')),
+    participant_id: opt('participant', (x) => v.id(x, '参与者')),
     account_id: opt('account', (x) => v.id(x, '账户')),
     kind: opt('kind', (x) => v.oneOf(x, ENTRY_KINDS, '类型')),
     min_cents: opt('min', (x) => v.amount(x, '最小金额')),

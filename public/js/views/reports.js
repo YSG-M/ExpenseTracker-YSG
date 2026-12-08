@@ -5,7 +5,15 @@ import { segmented } from '../ui/fields.js';
 import { monthLabel } from '../ui/format.js';
 import { trendChart } from '../charts/trend.js';
 import { addMonths, monthRange, localToday } from '../../shared/period.js';
-import { tiles, categorySection, tagSection, accountSection, topSection, fmt } from './report-parts.js';
+import {
+  tiles,
+  categorySection,
+  tagSection,
+  participantSection,
+  accountSection,
+  topSection,
+  fmt,
+} from './report-parts.js';
 import { budgetCards } from './budget-cards.js';
 import { budgetsPage } from './settings-budgets.js';
 
@@ -79,6 +87,7 @@ export const reportsPage = {
       tiles(data.summary),
       ...categorySection(data.categories, r, stack),
       ...tagSection(data.tags, r, stack),
+      ...participantSection(data.participants, r, stack),
       ...accountSection(data.accounts, r, stack),
       h('h3', { class: 'group-header' }, `近 12 个月（到 ${monthLabel(endMonth)}）`),
       h('div', { class: 'group chart-box' }, trendChart(trend.months, fmt)),

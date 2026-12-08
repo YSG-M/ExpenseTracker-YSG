@@ -3,7 +3,9 @@ import * as auth from './api/auth.js';
 import * as accounts from './api/accounts.js';
 import * as categories from './api/categories.js';
 import * as tags from './api/tags.js';
+import * as participants from './api/participants.js';
 import * as settings from './api/settings.js';
+import * as homeSum from './api/home-sum.js';
 import * as transactions from './api/transactions.js';
 import * as fx from './api/fx.js';
 import * as budgets from './api/budgets.js';
@@ -40,8 +42,16 @@ export const routes = [
   { method: 'PUT', pattern: '/api/tags/:id', handler: tags.update },
   { method: 'POST', pattern: '/api/tags/:id/archive', handler: tags.archive },
 
+  { method: 'GET', pattern: '/api/participants', handler: participants.list },
+  { method: 'POST', pattern: '/api/participants', handler: participants.create },
+  { method: 'POST', pattern: '/api/participants/sort', handler: participants.sort },
+  { method: 'PUT', pattern: '/api/participants/:id', handler: participants.update },
+  { method: 'POST', pattern: '/api/participants/:id/archive', handler: participants.archive },
+
   { method: 'GET', pattern: '/api/settings', handler: settings.get },
   { method: 'PUT', pattern: '/api/settings', handler: settings.update },
+  { method: 'GET', pattern: '/api/home-sum', handler: homeSum.get },
+  { method: 'PUT', pattern: '/api/home-sum', handler: homeSum.put },
 
   { method: 'GET', pattern: '/api/transactions', handler: transactions.list },
   { method: 'GET', pattern: '/api/transactions/recent', handler: transactions.recent },
@@ -62,6 +72,7 @@ export const routes = [
   { method: 'PUT', pattern: '/api/budgets/:id', handler: budgets.update },
   { method: 'POST', pattern: '/api/budgets/:id/archive', handler: budgets.archive },
   { method: 'POST', pattern: '/api/budgets/:id/month', handler: budgets.setMonth },
+  { method: 'GET', pattern: '/api/budgets/:id/breakdown', handler: budgets.breakdown },
 
   { method: 'GET', pattern: '/api/reports/summary', handler: reports.summary },
   { method: 'GET', pattern: '/api/reports/trend', handler: reports.trend },

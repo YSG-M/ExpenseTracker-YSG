@@ -136,7 +136,7 @@ test('cross-currency transfer needs the received amount', async () => {
 
 test('list filters: search, category with children, tag, account, kind, amount', async () => {
   const { call } = await createClient();
-  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '早餐', parent_id: 1 })).body
+  const child = (await call('POST', '/api/categories', { kind: 'expense', name: '夜宵', parent_id: 1 })).body
     .category;
   const tag = (await call('POST', '/api/tags', { name: '旅行' })).body.tag;
   await call('POST', '/api/transactions', expense({ note: '50%折扣', amount: '5' }));

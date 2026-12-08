@@ -11,6 +11,7 @@ export const CSV_HEADER = [
   '币种',
   '主币种金额',
   '标签',
+  '参与者',
   '备注',
 ];
 const KIND = { expense: '支出', income: '收入', transfer: '转账' };
@@ -34,7 +35,7 @@ export function toCsv(rows) {
 /**
  * One CSV row per entry. names maps ids to display names.
  * @param {Record<string, any>} e
- * @param {{ category: (id: number | null) => { parent: string, child: string }, account: (id: number) => string, tags: (ids: number[]) => string }} names
+ * @param {{ category: (id: number | null) => { parent: string, child: string }, account: (id: number) => string, tags: (ids: number[]) => string, participants: (ids: number[]) => string }} names
  */
 export function entryRow(e, names) {
   const { parent, child } = names.category(e.category_id);
@@ -53,6 +54,7 @@ export function entryRow(e, names) {
     e.currency,
     e.kind === 'transfer' ? 0 : (sign * e.base_cents) / 100,
     names.tags(e.tag_ids ?? []),
+    names.participants(e.participant_ids ?? []),
     e.note ?? '',
   ];
 }

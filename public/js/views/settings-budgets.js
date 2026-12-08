@@ -8,6 +8,7 @@ import { toast } from '../ui/toast.js';
 import { centsToInput, monthLabel } from '../ui/format.js';
 import { formatCents } from '../../shared/money.js';
 import { localToday } from '../../shared/period.js';
+import { budgetDetailPage } from './budget-detail.js';
 
 /** @typedef {{ id: number, name: string, amount_cents: number, category_ids: number[], archived: boolean }} Budget */
 /** @typedef {import('../ui/nav.js').Stack} Stack */
@@ -38,7 +39,7 @@ export const budgetsPage = {
       h(
         'p',
         { class: 'group-footer' },
-        '每个预算按自然月（1 号起）算，只统计你选的支出分类；选了上级分类就包括它的子分类。',
+        '每个预算按自然月（1 号起）算，只统计你选的支出分类；选了上级分类就包括它的子分类。点预算看各分类花了多少。',
       ),
       ...(archived.length
         ? group(
@@ -65,7 +66,11 @@ function budgetRow(b, overrides, stack) {
     : formatCents(b.amount_cents, base);
   return h(
     'button',
-    { type: 'button', class: 'row cell', onclick: () => editBudget(b, overrides, stack) },
+    {
+      type: 'button',
+      class: 'row cell',
+      onclick: () => stack.push(budgetDetailPage(b, (s) => editBudget(b, overrides, s))),
+    },
     h(
       'span',
       { class: 'cell-main' },
@@ -84,7 +89,7 @@ async function setArchived(id, archived, stack) {
 }
 
 /** Expense categories as check rows, children indented. */
-function categoryOptions() {
+export function categoryOptions() {
   return categoryTree('expense').flatMap((c) => [
     { value: c.id, label: `${c.icon} ${c.name}` },
     ...c.children.map((x) => ({ value: x.id, label: `${x.icon} ${x.name}`, indent: true })),
