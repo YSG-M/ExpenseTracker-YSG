@@ -13,7 +13,7 @@ import { openEntrySheet } from './entry-sheet.js';
 /** @typedef {import('./entry-row.js').Entry} Entry */
 /** @typedef {{ category?: string, tag?: string, account?: string, kind?: string, min?: string, max?: string }} Filters */
 
-/** @param {{ title?: string, filters?: Filters }} [preset] @returns {import('../ui/nav.js').Page} */
+/** range: a fixed from–to (report drill-down) instead of the month switcher. @param {{ title?: string, filters?: Filters, range?: { from: string, to: string } }} [preset] @returns {import('../ui/nav.js').Page} */
 export function recordsPage(preset = {}) {
   const view = {
     month: localToday().slice(0, 7),
@@ -24,7 +24,7 @@ export function recordsPage(preset = {}) {
     title: preset.title ?? '明细',
     action: { label: '＋', aria: '记一笔', run: (stack) => openEntrySheet({ onChange: stack.refresh }) },
     async render(content, stack) {
-      const { from, to } = monthRange(view.month);
+      const { from, to } = preset.range ?? monthRange(view.month);
       const params = new URLSearchParams({
         from,
         to,
@@ -33,7 +33,7 @@ export function recordsPage(preset = {}) {
       });
       const data = await call('GET', `/api/transactions?${params}`);
       content.append(
-        monthSwitcher(view, stack),
+        ...(preset.range ? [] : [monthSwitcher(view, stack)]),
         searchBar(view, stack),
         summary(data.totals),
         ...dayGroups(data.entries, (e) => openEntrySheet({ entry: e, onChange: stack.refresh })),

@@ -6,9 +6,9 @@ import { createStack } from './ui/nav.js';
 import { toast } from './ui/toast.js';
 import { accountsPage } from './views/accounts.js';
 import { settingsPage } from './views/settings.js';
-import { placeholderPage } from './views/placeholder.js';
 import { homePage } from './views/home.js';
 import { recordsPage } from './views/records.js';
+import { reportsPage } from './views/reports.js';
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
@@ -16,7 +16,7 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 const TABS = [
   { id: 'home', label: '首页', icon: '◉', page: homePage },
   { id: 'records', label: '明细', icon: '☰', page: recordsPage() },
-  { id: 'reports', label: '报表', icon: '◔', page: placeholderPage('报表', 'S5') },
+  { id: 'reports', label: '报表', icon: '◔', page: reportsPage },
   { id: 'accounts', label: '账户', icon: '▤', page: accountsPage },
   { id: 'settings', label: '设置', icon: '⚙', page: settingsPage },
 ];

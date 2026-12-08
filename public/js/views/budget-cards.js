@@ -2,7 +2,7 @@
 import { call } from '../api.js';
 import { store } from '../store.js';
 import { h } from '../ui/dom.js';
-import { ring } from '../ui/ring.js';
+import { ring } from '../charts/ring.js';
 import { formatCents } from '../../shared/money.js';
 import { localToday } from '../../shared/period.js';
 
@@ -11,18 +11,19 @@ import { localToday } from '../../shared/period.js';
  *   percent: number, status: 'ok' | 'warn' | 'over', per_day_cents: number | null, overridden: boolean }} Progress
  */
 
-/** @param {() => void} onManage opens the budget settings */
-export async function budgetCards(onManage) {
+/** @param {() => void} onManage opens the budget settings @param {string} [month] 'YYYY-MM', default this month */
+export async function budgetCards(onManage, month) {
   const today = localToday();
+  const m = month ?? today.slice(0, 7);
   /** @type {{ budgets: Progress[] }} */
-  const data = await call('GET', `/api/budgets/progress?month=${today.slice(0, 7)}&today=${today}`);
+  const data = await call('GET', `/api/budgets/progress?month=${m}&today=${today}`);
   if (!data.budgets.length) {
     return [
       h('button', { type: 'button', class: 'link-btn', onclick: onManage }, '＋ 设一个月预算（比如生活费）'),
     ];
   }
   return [
-    h('h3', { class: 'group-header' }, '本月预算'),
+    h('h3', { class: 'group-header' }, m === today.slice(0, 7) ? '本月预算' : '预算'),
     h('div', { class: 'group' }, ...data.budgets.map((b) => card(b, onManage))),
   ];
 }

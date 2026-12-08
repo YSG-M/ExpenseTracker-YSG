@@ -142,11 +142,12 @@ function filterSql(f) {
   return { where: where.join(' AND '), args };
 }
 
-const TAGS_COL =
+/** SELECT column with the entry's tag ids as "1,2"; turn rows into objects with withTags(). */
+export const TAGS_COL =
   '(SELECT group_concat(tag_id) FROM transaction_tags x WHERE x.transaction_id = t.id) AS tag_list';
 
 /** @param {Record<string, any>} row */
-const withTags = ({ tag_list, ...row }) => ({
+export const withTags = ({ tag_list, ...row }) => ({
   ...row,
   tag_ids: tag_list ? String(tag_list).split(',').map(Number) : [],
 });

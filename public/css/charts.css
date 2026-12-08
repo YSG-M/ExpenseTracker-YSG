@@ -1,0 +1,207 @@
+/* Charts (S5): thin marks, recessive grid, text in text inks. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.tile {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tile-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-range {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.date-input {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--card);
+}
+
+.donut-box {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+.donut-slice {
+  cursor: pointer;
+}
+.donut-title {
+  font-size: 12px;
+  fill: var(--text2);
+}
+.donut-value {
+  font-size: 17px;
+  font-weight: 700;
+  fill: var(--text);
+}
+.pct-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 5px;
+  background: color-mix(in srgb, var(--text3) 18%, transparent);
+  overflow: hidden;
+}
+.pct-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+}
+
+.chart-box {
+  padding: 12px 14px;
+}
+.hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hbar {
+  display: grid;
+  grid-template-columns: 6.5em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+}
+.hbar-label {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbar-track {
+  height: 12px;
+}
+.hbar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-bar);
+}
+.hbar-value {
+  font-size: 14px;
+}
+
+.trend {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.trend .grid {
+  stroke: var(--sep);
+  stroke-width: 0.5;
+}
+.trend .axis {
+  stroke: var(--text3);
+  stroke-width: 1;
+}
+.trend .tick {
+  font-size: 9px;
+  fill: var(--text2);
+}
+.trend .col.income {
+  fill: var(--series-income);
+}
+.trend .col.expense {
+  fill: var(--series-expense);
+}
+.trend .net {
+  fill: none;
+  stroke: var(--text2);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.trend .hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+.trend .hit:hover {
+  fill: color-mix(in srgb, var(--text3) 10%, transparent);
+}
+.legend {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--text2);
+  margin-bottom: 6px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.swatch-key.income {
+  background: var(--series-income);
+}
+.swatch-key.expense {
+  background: var(--series-expense);
+}
+.swatch-key.net {
+  height: 2px;
+  background: var(--text2);
+}
+.table-view {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.table-view summary {
+  color: var(--tint);
+  cursor: pointer;
+}
+.table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.table-view th,
+.table-view td {
+  text-align: right;
+  padding: 4px 2px;
+  border-bottom: 0.5px solid var(--sep);
+}
+.table-view th:first-child,
+.table-view td:first-child {
+  text-align: left;
+}
+
+.chart-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+  font-variant-numeric: tabular-nums;
+}

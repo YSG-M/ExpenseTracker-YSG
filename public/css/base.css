@@ -16,6 +16,10 @@
   --income: #30d018;
   --warn: #f76b1c;
   --radius: 12px;
+  /* Chart series, validated with the dataviz palette checker (light on #fff, dark on #1c1c1c). */
+  --series-income: #257de0;
+  --series-expense: #f47230;
+  --series-bar: #257de0;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -30,6 +34,9 @@
     --tint: #c1e704;
     --tint-ink: #0f0f0f;
     --tint-soft: #c1e7041f;
+    --series-income: #338ced;
+    --series-expense: #e76624;
+    --series-bar: #338ced;
     color-scheme: dark;
   }
 }

@@ -7,6 +7,7 @@ import * as settings from './api/settings.js';
 import * as transactions from './api/transactions.js';
 import * as fx from './api/fx.js';
 import * as budgets from './api/budgets.js';
+import * as reports from './api/reports.js';
 
 /**
  * @typedef {import('./http.js').Handler} Handler
@@ -60,6 +61,9 @@ export const routes = [
   { method: 'PUT', pattern: '/api/budgets/:id', handler: budgets.update },
   { method: 'POST', pattern: '/api/budgets/:id/archive', handler: budgets.archive },
   { method: 'POST', pattern: '/api/budgets/:id/month', handler: budgets.setMonth },
+
+  { method: 'GET', pattern: '/api/reports/summary', handler: reports.summary },
+  { method: 'GET', pattern: '/api/reports/trend', handler: reports.trend },
 ];
 
 /**

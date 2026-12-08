@@ -1,0 +1,180 @@
+// Sections of the report page: tiles, category donut + ranked list, tag / account bars, top entries.
+import { store, byId } from '../store.js';
+import { h, badge } from '../ui/dom.js';
+import { group } from '../ui/fields.js';
+import { donut } from '../charts/donut.js';
+import { hbars } from '../charts/hbars.js';
+import { formatCents } from '../../shared/money.js';
+import { recordsPage } from './records.js';
+import { entryRow } from './entry-row.js';
+import { openEntrySheet } from './entry-sheet.js';
+
+/** @typedef {import('../ui/nav.js').Stack} Stack */
+/** @typedef {{ from: string, to: string, label: string }} Range */
+/** @typedef {{ id: number, cents: number, percent: number, children?: { id: number, cents: number, percent: number }[] }} CatRow */
+
+const MAX_SLICES = 6;
+const OTHER_ID = 0;
+
+/** Base-currency formatter. */
+export const fmt = (/** @type {number} */ cents) => formatCents(cents, store.settings.base_currency);
+
+/** @param {{ income_cents: number, expense_cents: number, balance_cents: number, savings_rate: number | null, daily_avg_cents: number, cpf_cents: number }} s */
+export function tiles(s) {
+  const tile = (/** @type {string} */ label, /** @type {string} */ value) =>
+    h(
+      'div',
+      { class: 'tile' },
+      h('span', { class: 'muted small' }, label),
+      h('span', { class: 'tile-value' }, value),
+    );
+  return h(
+    'div',
+    { class: 'tiles' },
+    tile('支出', fmt(s.expense_cents)),
+    tile('收入', fmt(s.income_cents)),
+    tile('结余', fmt(s.balance_cents)),
+    tile('储蓄率', s.savings_rate === null ? '—' : `${s.savings_rate}%`),
+    tile('日均支出', fmt(s.daily_avg_cents)),
+    tile('CPF', fmt(s.cpf_cents)),
+  );
+}
+
+/** Top slices plus one gray "其他" so the donut never needs more than 7 colours. @param {CatRow[]} rows */
+function slices(rows) {
+  const shown = rows.slice(0, MAX_SLICES).map((r) => {
+    const c = byId(store.categories, r.id);
+    return {
+      id: r.id,
+      value: r.cents,
+      color: c?.color || '#8E8E93',
+      label: c?.name ?? '?',
+      detail: `${fmt(r.cents)} · ${r.percent}%`,
+    };
+  });
+  const rest = rows.slice(MAX_SLICES);
+  if (rest.length) {
+    const cents = rest.reduce((s, r) => s + r.cents, 0);
+    const pct = Math.round(rest.reduce((s, r) => s + r.percent, 0) * 10) / 10;
+    shown.push({
+      id: OTHER_ID,
+      value: cents,
+      color: '#8E8E93',
+      label: '其他',
+      detail: `${fmt(cents)} · ${pct}%`,
+    });
+  }
+  return shown;
+}
+
+/** Donut next to the ranked list (the list carries names and numbers, so colour is never the only key). */
+export function categorySection(
+  /** @type {CatRow[]} */ rows,
+  /** @type {Range} */ range,
+  /** @type {Stack} */ stack,
+  title = '支出构成',
+) {
+  if (!rows.length) return [h('p', { class: 'empty muted' }, '这段时间没有支出')];
+  const total = rows.reduce((s, r) => s + r.cents, 0);
+  const open = (/** @type {number} */ id) => {
+    const row = rows.find((r) => r.id === id);
+    if (row) openCategory(row, range, stack);
+  };
+  const list = rows.map((r) => {
+    const c = byId(store.categories, r.id);
+    return h(
+      'button',
+      { type: 'button', class: 'row cell', onclick: () => openCategory(r, range, stack) },
+      badge(c?.icon ?? '', c?.color ?? ''),
+      h(
+        'span',
+        { class: 'cell-main' },
+        h('span', { class: 'cell-title' }, c?.name ?? '?'),
+        h(
+          'span',
+          { class: 'pct-bar' },
+          h('span', { style: { width: `${r.percent}%`, background: c?.color || 'var(--text3)' } }),
+        ),
+      ),
+      h(
+        'span',
+        { class: 'amount-col' },
+        h('span', { class: 'amount' }, fmt(r.cents)),
+        h('span', { class: 'cell-sub' }, `${r.percent}%`),
+      ),
+    );
+  });
+  return [
+    h('h3', { class: 'group-header' }, title),
+    h('div', { class: 'group donut-box' }, donut(slices(rows), { title: '支出', value: fmt(total) }, open)),
+    h('div', { class: 'group' }, ...list),
+  ];
+}
+
+/** Drill-down: a parent with several children shows them; otherwise its entries. @param {CatRow} row @param {Range} range @param {Stack} stack */
+function openCategory(row, range, stack) {
+  const c = byId(store.categories, row.id);
+  const entries = () =>
+    stack.push(recordsPage({ title: c?.name ?? '明细', range, filters: { category: String(row.id) } }));
+  if (!row.children || row.children.length < 2) return entries();
+  stack.push({
+    title: c?.name ?? '分类',
+    action: { label: '明细', run: entries },
+    render: (content, s) =>
+      content.append(
+        h('p', { class: 'muted small' }, range.label),
+        ...categorySection(row.children ?? [], range, s, '子分类'),
+      ),
+  });
+}
+
+/** @param {{ tag_id: number, cents: number }[]} tags @param {Range} range @param {Stack} stack */
+export function tagSection(tags, range, stack) {
+  if (!tags.length) return [];
+  const rows = tags.map((t) => ({
+    id: t.tag_id,
+    label: `#${byId(store.tags, t.tag_id)?.name ?? '?'}`,
+    value: t.cents,
+    display: fmt(t.cents),
+  }));
+  const open = (/** @type {number} */ id) =>
+    stack.push(
+      recordsPage({ title: rows.find((r) => r.id === id)?.label, range, filters: { tag: String(id) } }),
+    );
+  return [
+    h('h3', { class: 'group-header' }, '按标签（一笔有多个标签时每个都算）'),
+    h('div', { class: 'group chart-box' }, hbars(rows, open)),
+  ];
+}
+
+/** @param {{ account_id: number, cents: number }[]} accounts @param {Range} range @param {Stack} stack */
+export function accountSection(accounts, range, stack) {
+  if (!accounts.length) return [];
+  const rows = accounts.map((a) => ({
+    id: a.account_id,
+    label: byId(store.accounts, a.account_id)?.name ?? '?',
+    value: a.cents,
+    display: fmt(a.cents),
+  }));
+  const open = (/** @type {number} */ id) =>
+    stack.push(
+      recordsPage({
+        title: rows.find((r) => r.id === id)?.label,
+        range,
+        filters: { account: String(id), kind: 'expense' },
+      }),
+    );
+  return [
+    h('h3', { class: 'group-header' }, '按账户支出'),
+    h('div', { class: 'group chart-box' }, hbars(rows, open)),
+  ];
+}
+
+/** @param {any[]} top @param {Stack} stack */
+export function topSection(top, stack) {
+  if (!top.length) return [];
+  return group(
+    '最大的 5 笔支出',
+    top.map((e) => entryRow(e, (x) => openEntrySheet({ entry: x, onChange: stack.refresh }))),
+  );
+}
