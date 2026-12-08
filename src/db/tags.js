@@ -13,3 +13,9 @@ export async function listTags(db) {
 export async function findTagByName(db, name) {
   return db.prepare('SELECT id FROM tags WHERE name = ?').bind(name).first();
 }
+
+/** Tag ids that exist (any state). @param {D1Database} db */
+export async function allTagIds(db) {
+  const { results } = await db.prepare('SELECT id FROM tags').all();
+  return new Set(results.map((r) => /** @type {number} */ (r.id)));
+}

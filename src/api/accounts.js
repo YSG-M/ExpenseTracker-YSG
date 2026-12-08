@@ -4,6 +4,12 @@ import * as v from '../core/validate.js';
 import { cleanAccount, checkAccountEdit } from '../core/accounts.js';
 import { getRow, insertRow, updateRow, setArchived, reorder } from '../db/catalog.js';
 import { listAccounts, countAccountEntries, nextAccountSort } from '../db/accounts.js';
+import { balances as computeBalances, netWorth } from '../core/balance.js';
+import { rateToBase } from '../core/fx.js';
+import { parseSettings } from '../core/settings.js';
+import { accountDeltas } from '../db/transactions.js';
+import { latestRates } from '../db/fx.js';
+import { readSettings } from '../db/settings.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
 /** @typedef {import('../core/accounts.js').Account} Account */
@@ -50,4 +56,14 @@ export async function sort({ request, config }) {
   if (!ids.every((id) => known.has(id))) throw new v.ValidationError('排序里有不存在的账户');
   await reorder(config.db, 'accounts', ids);
   return json({ ok: true });
+}
+
+/** Balances in each account's currency and net worth in the base currency (latest rates). @param {Ctx} ctx */
+export async function balances({ config }) {
+  const accounts = await listAccounts(config.db);
+  const byAccount = computeBalances(accounts, await accountDeltas(config.db));
+  const base = parseSettings(await readSettings(config.db)).base_currency;
+  const rates = new Map((await latestRates(config.db, base)).map((r) => [r.quote, r]));
+  const toBase = (/** @type {string} */ c) => rateToBase(c, base, rates.get(c) ?? null);
+  return json({ balances: byAccount, base_currency: base, ...netWorth(accounts, byAccount, toBase) });
 }

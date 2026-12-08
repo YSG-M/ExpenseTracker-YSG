@@ -13,7 +13,7 @@ export default {
     try {
       return await handleApi(request, env, url);
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      if (err instanceof HttpError) return json({ ...err.data, error: err.message }, err.status);
       if (err instanceof ValidationError) return json({ error: err.message }, 400);
       console.error('api error', request.method, url.pathname, err);
       return json({ error: '服务器出错了，请稍后再试' }, 500);

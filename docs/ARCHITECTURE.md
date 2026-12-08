@@ -1,7 +1,7 @@
 # 记账 Ledger architecture
 
 Status: approved by the user 2026-12-08 (D01).
-Last checked against the code: 2026-12-08 (S1 built, uncommitted).
+Last checked against the code: 2026-12-08 (S2 built, uncommitted).
 Rules this document follows: `~/.claude/rules/code-quality.md`.
 
 ## 1. Purpose and scope
@@ -72,9 +72,9 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `src/http.js` | `json()`, `HttpError`, body reading with size limit | — | — |
 | `src/config.js` | read and validate env once (secrets, names) | — | everything else |
 | `src/api/` (`transactions`, `categories`, `tags`, `accounts`, `budgets`, `reports`, `fx`, `settings`, `backup`, `auth`) | HTTP handlers: parse + validate, call core/db, shape JSON | `core/`, `db/`, `http.js` | other `api/` files |
-| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`; planned: `salary`, `budget`, `fx`, `report`, `csv`, `balance`) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
+| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`; planned: `budget`, `report`, `csv`) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
 | `public/shared/` (`money.js`, `period.js`, `currencies.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list | nothing | everything |
-| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table; later `reports.js`) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
+| `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) and `fx.js` (rate lookup); later `reports.js`) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
 | `src/jobs/fx-update.js` | daily cron: fetch rates, store them | `adapters/`, `db/`, `core/` | `api/` |
 | `src/auth/` (`session.js`, `login.js`) | HMAC session cookie, password check, login rate limit | `db/`, `config.js` | `api/` |
@@ -97,9 +97,12 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/accounts.js` | accounts tab: list, add/edit/archive/reorder; balances and net worth in S2 |
 | `js/views/settings.js` | settings tab: base currency, CPF rate and categories, links to sub-pages, log out |
 | `js/views/settings-categories.js`, `settings-tags.js` | category and tag management pages (budgets, rates, export pages follow the same pattern) |
+| `js/views/home.js` | 首页: month totals, 记一笔 button, latest entries |
+| `js/views/records.js` | 明细: month switcher, search, filter sheet, day groups (also used per account) |
+| `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
 | `js/views/placeholder.js` | tabs not built yet |
 | `js/charts/` (`donut.js`, `bars.js`, `line.js`) | hand-written SVG charts, no library |
-| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts |
+| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad, Chinese date labels |
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;
@@ -131,6 +134,9 @@ Report: `reports.js` → `GET /api/reports/summary?from=&to=` → `api/reports.j
 `db/reports.js` (`GROUP BY` category / tag / account / month on `base_cents`, indexed by date) →
 `core/report.js` (percentages, sub-category roll-up, budget comparison) → JSON → `charts/*`.
 
+Missing rate: the API answers 422 `{ missing_rate: 'USD' }`; the sheet shows an input "1 USD = ? SGD"
+and resends with `manual_rate`, which is stored in `fx_rates` (source `manual`) for that date.
+
 Rates: cron daily 16:30 UTC (after ECB publishes) → `jobs/fx-update.js` → `adapters/frankfurter.js`
 `GET /v1/latest?base=<base>` → `db/fx.js` upsert. An entry dated a day with no rate (weekend,
 holiday, future) uses the latest earlier rate; none at all → the user is asked to type one.
@@ -144,7 +150,8 @@ accounts      id, name, type('cash'|'bank'|'credit'|'cpf'|'other'), currency, op
 categories    id, kind('expense'|'income'), parent_id NULL, name, icon, color, sort, archived, created_at
 tags          id, name UNIQUE, color, archived, created_at
 transactions  id, kind('expense'|'income'|'transfer'), account_id, amount_cents >0, currency,
-              fx_rate (entry currency → base), base_cents, occurred_on, category_id NULL (transfer),
+              fx_rate (entry currency → base), base_cents, account_cents (what the account itself
+              gained/lost, in the account's currency; D07), occurred_on, category_id NULL (transfer),
               to_account_id NULL, to_amount_cents NULL (transfer only), note,
               linked_id NULL (CPF entry → its salary), created_at, updated_at, deleted_at NULL
               INDEX (deleted_at, occurred_on), INDEX (category_id, occurred_on),
@@ -232,8 +239,18 @@ User creates budgets and picks which categories each covers; calendar month from
 ### D06 2026-12-08 No recurring entries, no note encryption, accounts in v1
 User decisions. Notes stay plain so search runs in SQL.
 
+### D07 2026-12-08 Entries in any currency on any account: store account_cents
+Context: paying ¥100 with an SGD card must lower the card balance by the SGD amount. Choice (user,
+2026-12-08): migration 0003 adds `transactions.account_cents`, the amount in the account's currency,
+computed at write time from the entry date's rates (entry → base → account). Balances sum
+`account_cents` (and `to_amount_cents` for incoming transfers). Rejected: forcing entry currency =
+account currency (simpler, but foreign spending would need a foreign-currency account). A transfer's
+currency is always the source account's currency.
+
 ## 9. Known structural debt
-None yet.
+| Where | Problem | Size | Planned? |
+|---|---|---|---|
+| `src/db/transactions.js` `nextId` | entry ids are read before the batch insert; a concurrent insert fails the batch (no corruption) and the user must retry. Fine for one user; revisit with family logins (D02) | small | with D02 |
 
 ## 10. Open questions
 None open. Assumption to confirm when the UI is shown: base currency SGD.

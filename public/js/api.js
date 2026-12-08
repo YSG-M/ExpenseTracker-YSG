@@ -1,10 +1,11 @@
 // The only place the page talks to the server. Throws ApiError with the server's Chinese message.
 
 export class ApiError extends Error {
-  /** @param {number} status @param {string} message */
-  constructor(status, message) {
+  /** @param {number} status @param {string} message @param {Record<string, any>} [data] the rest of the error body */
+  constructor(status, message, data = {}) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -26,6 +27,6 @@ export async function call(method, path, body) {
     throw new ApiError(0, '连不上服务器，请检查网络');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error || `出错了（${res.status}）`);
+  if (!res.ok) throw new ApiError(res.status, data.error || `出错了（${res.status}）`, data);
   return data;
 }

@@ -19,6 +19,7 @@ export const store = {
     cpf_category_id: 0,
   },
   baseLocked: false,
+  /** @type {number[]} most-used categories, recent first */ recentCategoryIds: [],
 };
 
 /** @param {...('categories' | 'accounts' | 'tags' | 'settings')} parts none = all */
@@ -48,4 +49,16 @@ export function categoryTree(kind, { archived = false } = {}) {
 /** @param {number} id */
 export function categoryName(id) {
   return store.categories.find((c) => c.id === id)?.name ?? '';
+}
+
+/** @template {{ id: number }} T @param {T[]} list @param {number | null | undefined} id @returns {T | undefined} */
+export function byId(list, id) {
+  return list.find((x) => x.id === id);
+}
+
+/** Latest entries for the home page; also refreshes the most-used categories. */
+export async function loadRecent() {
+  const data = await call('GET', '/api/transactions/recent');
+  store.recentCategoryIds = data.recent_category_ids;
+  return /** @type {any[]} */ (data.entries);
 }

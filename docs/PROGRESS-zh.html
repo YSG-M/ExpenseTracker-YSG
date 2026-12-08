@@ -150,30 +150,32 @@ const UPDATED = "2026-12-08";
 
 const NOW_TEXT = [
   "<b>现在在哪</b>",
-  "<p>S1 做完（分类、标签、账户、设置），等你看一下。</p>",
-  "<p>下一步：S2 记一笔、明细、工资自动拆 CPF、转账、多币种。</p>",
+  "<p>S2 做完（记一笔、明细、工资→CPF、转账、多币种、余额），等你试用。</p>",
+  "<p>下一步：S3 汇率每天自动更新 + 汇率页。</p>",
   "<p>外部在等：无。</p>"
 ].join("");
 
 const ITEMS = [
-  {n:0, title:"架构设计", hint:"docs/ARCHITECTURE.md", status:"review", commit:"", date:"2026-12-08",
+  {n:0, title:"架构设计", hint:"docs/ARCHITECTURE.md", status:"done", commit:"939148e", date:"2026-12-08",
    need:"看 docs/ARCHITECTURE.md，然后提交",
    body:"<ul><li>平台和 Reminder 一样：Cloudflare Workers + D1 免费版，名字 ledger。</li><li>查过 D1 额度：每库 500 MB，每天记 30 笔约 4–5 MB/年。</li><li>你 2026-12-08 确认了架构，并定了：多币种自动汇率、账户、工资税前记 + 自动 20% CPF、自建预算、不做自动记账、备注不加密。</li></ul>",
    verify:"你已确认（2026-12-08）"},
-  {n:1, title:"项目骨架", hint:"目录、检查工具、登录", status:"review", commit:"", date:"2026-12-08",
+  {n:1, title:"项目骨架", hint:"目录、检查工具、登录", status:"done", commit:"939148e", date:"2026-12-08",
    need:"看一下文件结构，然后提交第一个版本",
    body:"<ul><li>git init；数据库表结构（全部表）；登录 / 会话 / 防 CSRF / 防暴力破解。</li><li>检查工具：prettier、eslint（大小限制）、tsc、dependency-cruiser、jscpd、node:test。</li><li>登录页能打开。</li></ul>",
    verify:"npm run check → 全部通过，17 个测试通过；本地 npm run dev：页面 200，未登录 401，错密码 401，正确密码 200"},
-  {n:2, title:"v1 功能规格", hint:"docs/features/v1.md", status:"review", commit:"", date:"2026-12-08",
+  {n:2, title:"v1 功能规格", hint:"docs/features/v1.md", status:"done", commit:"939148e", date:"2026-12-08",
    need:"已确认，无需操作；和骨架一起提交",
    body:"<ul><li>7 个阶段、19 条验收标准、不包括哪些东西、出错时显示什么。</li></ul>",
    verify:"你确认了（2026-12-08）"},
-  {n:3, title:"分类、标签、账户、设置", stage:"S1", status:"review", commit:"", date:"2026-12-08",
+  {n:3, title:"分类、标签、账户、设置", stage:"S1", status:"done", commit:"939148e", date:"2026-12-08",
    body:"<ul><li>默认数据，增改归档合并。</li></ul>",
    need:"在本地点一遍：设置 › 分类 / 标签、账户页、工资与 CPF；没问题就提交",
    verify:"npm run check → 全部通过，32 个测试；浏览器里点过：加子分类、重名报错、排序、加标签、加人民币账户、归档和恢复、CPF 比例 60% 报错、CPF 分类不能归档"},
-  {n:4, title:"记一笔、明细、工资→CPF、转账", stage:"S2", status:"todo", commit:"", date:"",
-   body:"<ul><li>快速记账、多币种、工资自动拆 20% CPF、转账、明细列表和筛选。</li></ul>"},
+  {n:4, title:"记一笔、明细、工资→CPF、转账", stage:"S2", status:"review", commit:"", date:"2026-12-08",
+   body:"<ul><li>快速记账、多币种、工资自动拆 20% CPF、转账、明细列表和筛选。</li></ul>",
+   need:"在本地记几笔：普通支出、工资（看 CPF 自动出来）、人民币/美元、转账、删了再撤销；没问题就提交",
+   verify:"npm run check → 全部通过，51 个测试；本地真 D1 接口冒烟通过；浏览器里点过：记一笔（3 下）、编辑、删除+撤销、CPF 只读、人民币预览、缺美元汇率手填、跨币种转账自动填到账金额、搜索、筛选、换月、账户明细、再记一笔"},
   {n:5, title:"汇率自动更新", stage:"S3", status:"todo", commit:"", date:"",
    body:"<ul><li>每天从 Frankfurter（欧洲央行）取汇率，可手填。</li></ul>"},
   {n:6, title:"预算", stage:"S4", status:"todo", commit:"", date:"",
@@ -189,6 +191,8 @@ const ITEMS = [
 const ISSUES = [];
 
 const LOG = [
+  ["2026-12-08", "S2 做完：记一笔、明细（搜索/筛选）、工资自动拆 20% CPF、转账、多币种（缺汇率可手填）、账户余额和净资产；按你的选择加了 account_cents 列（迁移 0003）。51 个测试通过，请你在本地试。"],
+  ["2026-12-08", "你提交并推送了骨架和 S1（939148e）。开始做 S2。"],
   ["2026-12-08", "S1 做完：默认分类/账户/设置，分类（两级、排序、合并、归档）、标签、账户、主币种和 CPF 设置；32 个测试通过。请你在本地点一遍。"],
   ["2026-12-08", "你确认了 v1 功能规格，开始做 S1（分类、标签、账户、设置）。"],
   ["2026-12-08", "写了 v1 功能规格，等你确认。"],

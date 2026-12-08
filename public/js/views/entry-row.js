@@ -1,0 +1,58 @@
+// One entry in a list: icon, category (or "A → B" for transfers), note, tags, signed amount.
+import { store, byId } from '../store.js';
+import { h, badge } from '../ui/dom.js';
+import { formatCents } from '../../shared/money.js';
+
+/**
+ * @typedef {{ id: number, kind: 'expense' | 'income' | 'transfer', account_id: number, to_account_id: number | null,
+ *   amount_cents: number, to_amount_cents: number | null, currency: string, base_cents: number, occurred_on: string,
+ *   category_id: number | null, note: string, linked_id: number | null, tag_ids: number[] }} Entry
+ */
+
+/** @param {Entry} e */
+function title(e) {
+  if (e.kind === 'transfer') {
+    return `${byId(store.accounts, e.account_id)?.name ?? '?'} → ${byId(store.accounts, e.to_account_id)?.name ?? '?'}`;
+  }
+  const c = byId(store.categories, e.category_id);
+  const parent = c?.parent_id ? byId(store.categories, c.parent_id) : null;
+  return parent ? `${parent.name} › ${c?.name}` : (c?.name ?? '?');
+}
+
+/** @param {Entry} e */
+function subtitle(e) {
+  const tags = e.tag_ids.map((id) => byId(store.tags, id)?.name).filter(Boolean);
+  const account = e.kind === 'transfer' ? '' : byId(store.accounts, e.account_id)?.name;
+  return [e.note, ...tags.map((t) => `#${t}`), account].filter(Boolean).join(' · ');
+}
+
+/** @param {Entry} e */
+export function entryAmount(e) {
+  const sign = e.kind === 'expense' ? '-' : e.kind === 'income' ? '+' : '';
+  const main = h('span', { class: `amount ${e.kind}` }, sign + formatCents(e.amount_cents, e.currency));
+  if (e.currency === store.settings.base_currency || e.kind === 'transfer') return main;
+  return h(
+    'span',
+    { class: 'amount-col' },
+    main,
+    h('span', { class: 'cell-sub' }, `≈ ${formatCents(e.base_cents, store.settings.base_currency)}`),
+  );
+}
+
+/** @param {Entry} e @param {(e: Entry) => void} onOpen */
+export function entryRow(e, onOpen) {
+  const c = byId(store.categories, e.category_id);
+  const icon = e.kind === 'transfer' ? badge('⇄', '#8E8E93') : badge(c?.icon ?? '', c?.color ?? '');
+  return h(
+    'button',
+    { type: 'button', class: 'row cell', onclick: () => onOpen(e) },
+    icon,
+    h(
+      'span',
+      { class: 'cell-main' },
+      h('span', { class: 'cell-title' }, title(e), e.linked_id ? h('span', { class: 'chip' }, '自动') : null),
+      h('span', { class: 'cell-sub' }, subtitle(e)),
+    ),
+    entryAmount(e),
+  );
+}

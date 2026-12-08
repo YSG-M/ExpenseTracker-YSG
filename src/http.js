@@ -13,10 +13,11 @@
 
 /** Error a handler throws to answer with a status and a user-facing (Chinese) message. */
 export class HttpError extends Error {
-  /** @param {number} status @param {string} message */
-  constructor(status, message) {
+  /** @param {number} status @param {string} message @param {Record<string, unknown>} [data] extra JSON fields */
+  constructor(status, message, data = {}) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 

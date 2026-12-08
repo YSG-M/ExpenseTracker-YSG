@@ -4,6 +4,8 @@ import * as accounts from './api/accounts.js';
 import * as categories from './api/categories.js';
 import * as tags from './api/tags.js';
 import * as settings from './api/settings.js';
+import * as transactions from './api/transactions.js';
+import * as fx from './api/fx.js';
 
 /**
  * @typedef {import('./http.js').Handler} Handler
@@ -18,6 +20,7 @@ export const routes = [
 
   { method: 'GET', pattern: '/api/accounts', handler: accounts.list },
   { method: 'POST', pattern: '/api/accounts', handler: accounts.create },
+  { method: 'GET', pattern: '/api/accounts/balances', handler: accounts.balances },
   { method: 'POST', pattern: '/api/accounts/sort', handler: accounts.sort },
   { method: 'PUT', pattern: '/api/accounts/:id', handler: accounts.update },
   { method: 'POST', pattern: '/api/accounts/:id/archive', handler: accounts.archive },
@@ -36,6 +39,16 @@ export const routes = [
 
   { method: 'GET', pattern: '/api/settings', handler: settings.get },
   { method: 'PUT', pattern: '/api/settings', handler: settings.update },
+
+  { method: 'GET', pattern: '/api/transactions', handler: transactions.list },
+  { method: 'GET', pattern: '/api/transactions/recent', handler: transactions.recent },
+  { method: 'POST', pattern: '/api/transactions', handler: transactions.create },
+  { method: 'GET', pattern: '/api/transactions/:id', handler: transactions.get },
+  { method: 'PUT', pattern: '/api/transactions/:id', handler: transactions.update },
+  { method: 'DELETE', pattern: '/api/transactions/:id', handler: transactions.remove },
+  { method: 'POST', pattern: '/api/transactions/:id/restore', handler: transactions.restore },
+
+  { method: 'GET', pattern: '/api/fx/rate', handler: fx.rate },
 ];
 
 /**

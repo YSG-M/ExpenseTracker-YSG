@@ -8,6 +8,7 @@ import { moveButtons } from '../ui/reorder.js';
 import { toast } from '../ui/toast.js';
 import { formatCents } from '../../shared/money.js';
 import { CURRENCIES } from '../../shared/currencies.js';
+import { recordsPage } from './records.js';
 
 const ACCOUNT_TYPES = { cash: '现金', bank: '银行卡', credit: '信用卡', cpf: 'CPF', other: '其他' };
 let reordering = false;
@@ -17,13 +18,13 @@ export const accountsPage = {
   title: '账户',
   action: { label: '＋', aria: '添加账户', run: (stack) => editAccount(null, stack) },
   async render(content, stack) {
-    await refresh('accounts');
+    const [, bal] = await Promise.all([refresh('accounts'), call('GET', '/api/accounts/balances')]);
     const active = store.accounts.filter((a) => !a.archived);
     const ids = active.map((a) => a.id);
     const rows = active.map((a, i) =>
       h(
         'button',
-        { type: 'button', class: 'row cell', onclick: () => editAccount(a, stack) },
+        { type: 'button', class: 'row cell', onclick: () => openAccount(a, stack) },
         badge(a.icon, a.color),
         h(
           'span',
@@ -33,21 +34,41 @@ export const accountsPage = {
         ),
         reordering
           ? moveButtons(ids, i, (next) => saveOrder(next, stack))
-          : h('span', { class: 'amount' }, formatCents(a.opening_cents, a.currency)),
+          : h('span', { class: 'amount' }, formatCents(bal.balances[a.id] ?? 0, a.currency)),
       ),
     );
     content.append(
+      netWorthCard(bal),
       ...group('', rows.length ? rows : [h('p', { class: 'row muted' }, '还没有账户')]),
       h(
         'button',
         { type: 'button', class: 'link-btn', onclick: () => ((reordering = !reordering), stack.refresh()) },
         reordering ? '完成排序' : '调整顺序',
       ),
-      h('p', { class: 'group-footer' }, '余额目前是初始余额；记账功能（S2）做好后会显示实际余额。'),
+      h('p', { class: 'group-footer' }, '点账户看它的明细，在明细页右上角可以编辑账户。'),
       ...archivedGroup(stack),
     );
   },
 };
+
+/** @param {{ net_worth_cents: number, base_currency: string, missing_rates: string[] }} bal */
+function netWorthCard(bal) {
+  return h(
+    'div',
+    { class: 'hero group' },
+    h('span', { class: 'muted small' }, '净资产'),
+    h('span', { class: 'hero-amount' }, formatCents(bal.net_worth_cents, bal.base_currency)),
+    bal.missing_rates.length
+      ? h('span', { class: 'muted small' }, `不含 ${bal.missing_rates.join('、')}（缺汇率）`)
+      : null,
+  );
+}
+
+/** Opens the account's entries; its nav button edits the account. @param {import('../store.js').Account} a @param {import('../ui/nav.js').Stack} stack */
+function openAccount(a, stack) {
+  const page = recordsPage({ title: a.name, filters: { account: String(a.id) } });
+  stack.push({ ...page, action: { label: '编辑', run: (s) => editAccount(a, s) } });
+}
 
 /** @param {number[]} ids @param {import('../ui/nav.js').Stack} stack */
 async function saveOrder(ids, stack) {

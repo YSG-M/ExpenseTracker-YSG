@@ -7,13 +7,15 @@ import { toast } from './ui/toast.js';
 import { accountsPage } from './views/accounts.js';
 import { settingsPage } from './views/settings.js';
 import { placeholderPage } from './views/placeholder.js';
+import { homePage } from './views/home.js';
+import { recordsPage } from './views/records.js';
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 /** Tab registry: add a tab by adding a line here. */
 const TABS = [
-  { id: 'home', label: '首页', icon: '◉', page: placeholderPage('首页', 'S2 / S4') },
-  { id: 'records', label: '明细', icon: '☰', page: placeholderPage('明细', 'S2') },
+  { id: 'home', label: '首页', icon: '◉', page: homePage },
+  { id: 'records', label: '明细', icon: '☰', page: recordsPage() },
   { id: 'reports', label: '报表', icon: '◔', page: placeholderPage('报表', 'S5') },
   { id: 'accounts', label: '账户', icon: '▤', page: accountsPage },
   { id: 'settings', label: '设置', icon: '⚙', page: settingsPage },

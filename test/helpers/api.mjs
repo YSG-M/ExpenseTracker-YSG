@@ -36,8 +36,15 @@ export function insertEntry(
 ) {
   db.sqlite
     .prepare(
-      `INSERT INTO transactions (kind, account_id, amount_cents, currency, fx_rate, base_cents, occurred_on, category_id, created_at, updated_at)
-       VALUES (?, ?, ?, 'SGD', 1, ?, ?, ?, 0, 0)`,
+      `INSERT INTO transactions (kind, account_id, amount_cents, currency, fx_rate, base_cents, account_cents, occurred_on, category_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'SGD', 1, ?, ?, ?, ?, 0, 0)`,
     )
-    .run(kind, account, cents, cents, date, category);
+    .run(kind, account, cents, cents, cents, date, category);
+}
+
+/** Stores an ECB-style rate row: 1 base = rate quote. */
+export function insertRate(db, { date, base = 'SGD', quote, rate }) {
+  db.sqlite
+    .prepare("INSERT INTO fx_rates (date, base, quote, rate, source) VALUES (?, ?, ?, ?, 'ecb')")
+    .run(date, base, quote, rate);
 }

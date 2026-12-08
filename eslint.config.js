@@ -17,7 +17,7 @@ export default [
       'max-depth': ['error', 3],
       complexity: ['error', 12],
       'max-params': ['error', 5],
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       eqeqeq: 'error',
     },
   },

@@ -21,7 +21,7 @@ export function createTestDb() {
       const r = sqlite.prepare(sql).run(...values);
       return { results: [], meta: { last_row_id: Number(r.lastInsertRowid), changes: r.changes } };
     },
-    exec: () => sqlite.prepare(sql).run(...values),
+    returnsRows: /^\s*SELECT\b|\bRETURNING\b/i.test(sql),
   });
   return {
     sqlite,
@@ -30,7 +30,8 @@ export function createTestDb() {
       sqlite.exec('BEGIN');
       try {
         const out = [];
-        for (const s of statements) out.push(await s.run());
+        // Like D1: statements that return rows give them back; writes give meta.
+        for (const s of statements) out.push(s.returnsRows ? await s.all() : await s.run());
         sqlite.exec('COMMIT');
         return out;
       } catch (err) {
