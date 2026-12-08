@@ -19,7 +19,8 @@
     "check": "prettier --check . && eslint . && tsc -p tsconfig.json && depcruise src public --config .dependency-cruiser.cjs && jscpd src public scripts && npm test",
     "db:local": "wrangler d1 migrations apply ledger --local",
     "db:remote": "wrangler d1 migrations apply ledger --remote",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "icons": "node scripts/make-icon.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

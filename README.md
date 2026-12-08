@@ -5,8 +5,8 @@ automatic 20% CPF split), transfers, accounts in several currencies with daily e
 categories and tags, monthly budgets, reports and charts.
 Runs on Cloudflare Workers + D1 (free plan), like the Reminder app.
 
-Status: scaffold only (login works). Features are being built; see
-[docs/PROGRESS-zh.html](docs/PROGRESS-zh.html). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Status: v1 features S1–S7 built and deployed (2026-12-08). Progress: [docs/PROGRESS-zh.html](docs/PROGRESS-zh.html).
+Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Feature spec: [docs/features/v1.md](docs/features/v1.md).
 
 ## Run locally
 
@@ -39,12 +39,18 @@ Base currency, CPF rate and the salary/CPF categories are set inside the app (se
 ## Deploy to Cloudflare
 
 ```powershell
-npx wrangler d1 create ledger            # put the printed database_id into wrangler.toml
+npx wrangler d1 create ledger            # first time only; database_id is already in wrangler.toml
 npm run db:remote
 npx wrangler secret put APP_PASSWORD
 npx wrangler secret put SESSION_SECRET   # new random value: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 npm run deploy                           # → https://ledger.<your subdomain>.workers.dev
+npm run icons                            # only after changing scripts/make-icon.mjs
 ```
+
+Later updates: `npm run check`, then `npm run db:remote` (if there is a new migration), then `npm run deploy`.
+Rollback: `npx wrangler rollback` (previous Worker version); data: D1 Time Travel
+(`npx wrangler d1 time-travel restore ledger --timestamp <time>`, last 7 days on the free plan) or a JSON
+backup from 设置 › 导出与备份.
 
 Exchange rates come from api.frankfurter.dev (European Central Bank reference rates), fetched once a
 day by the cron in `wrangler.toml`. Only the base currency code is sent.
