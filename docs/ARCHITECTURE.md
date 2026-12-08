@@ -1,7 +1,7 @@
 # 记账 Ledger architecture
 
 Status: approved by the user 2026-12-08 (D01).
-Last checked against the code: 2026-12-08 (S2 built, uncommitted).
+Last checked against the code: 2026-12-08 (S3 built, uncommitted).
 Rules this document follows: `~/.claude/rules/code-quality.md`.
 
 ## 1. Purpose and scope
@@ -76,7 +76,7 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `public/shared/` (`money.js`, `period.js`, `currencies.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list | nothing | everything |
 | `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags; one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) and `fx.js` (rate lookup); later `reports.js`) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
-| `src/jobs/fx-update.js` | daily cron: fetch rates, store them | `adapters/`, `db/`, `core/` | `api/` |
+| `src/jobs/fx-update.js` | rate downloads: daily cron, "立即更新", and fetching a missing past date for an entry; records last run / error in settings (`fx_checked_at`, `fx_error`) | `adapters/`, `db/`, `core/` | `api/`, `auth/` |
 | `src/auth/` (`session.js`, `login.js`) | HMAC session cookie, password check, login rate limit | `db/`, `config.js` | `api/` |
 | `public/js/` | front end, ES modules, no build step (below) | `/api/*`, `public/shared/` | — |
 | `migrations/` | D1 schema, numbered SQL | — | — |
@@ -96,7 +96,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/reports.js` | report page; uses `charts/` |
 | `js/views/accounts.js` | accounts tab: list, add/edit/archive/reorder; balances and net worth in S2 |
 | `js/views/settings.js` | settings tab: base currency, CPF rate and categories, links to sub-pages, log out |
-| `js/views/settings-categories.js`, `settings-tags.js` | category and tag management pages (budgets, rates, export pages follow the same pattern) |
+| `js/views/settings-categories.js`, `settings-tags.js`, `settings-rates.js` | category, tag and exchange-rate pages (budgets and export pages follow the same pattern) |
 | `js/views/home.js` | 首页: month totals, 记一笔 button, latest entries |
 | `js/views/records.js` | 明细: month switcher, search, filter sheet, day groups (also used per account) |
 | `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
@@ -106,7 +106,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;
-`jobs/ → adapters/, db/, core/`. `core/` and `public/shared/` do no I/O. No `api/` file imports
+`jobs/ → adapters/, db/, core/`; `api/ → jobs/` only for on-demand rate downloads (`api/transactions.js`, `api/fx.js`). `core/` and `public/shared/` do no I/O. No `api/` file imports
 another `api/` file; `core/` never imports `db/`, `api/` or `adapters/`. Front end:
 `views/ → api.js, store.js, charts/, ui/, shared/`; `charts/`, `ui/` import only `shared/`.
 Checked by dependency-cruiser (`.dependency-cruiser.cjs`) in `npm run check`.
@@ -138,7 +138,10 @@ Missing rate: the API answers 422 `{ missing_rate: 'USD' }`; the sheet shows an 
 and resends with `manual_rate`, which is stored in `fx_rates` (source `manual`) for that date.
 
 Rates: cron daily 16:30 UTC (after ECB publishes) → `jobs/fx-update.js` → `adapters/frankfurter.js`
-`GET /v1/latest?base=<base>` → `db/fx.js` upsert. An entry dated a day with no rate (weekend,
+`GET /v1/latest?base=<base>` → `core/fx.js` `cleanRatesResponse` (untrusted input) → `db/fx.js` upsert in
+one batch. A downloaded rate never overwrites a manual one for the same day. When an entry or the
+sheet preview needs a rate that is not stored, the server first downloads that date
+(`GET /v1/<date>`, the source answers with the last business day) and only then asks the user. An entry dated a day with no rate (weekend,
 holiday, future) uses the latest earlier rate; none at all → the user is asked to type one.
 
 ### 6a. Data model (D1 / SQLite)

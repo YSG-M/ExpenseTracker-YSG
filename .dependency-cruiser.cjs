@@ -28,6 +28,12 @@ module.exports = {
       to: { path: '^src/(api|auth|jobs|adapters)/|^src/(index|routes)\\.js$' },
     },
     {
+      name: 'jobs-not-api',
+      severity: 'error',
+      from: { path: '^src/jobs/' },
+      to: { path: '^src/(api|auth)/' },
+    },
+    {
       name: 'adapters-alone',
       severity: 'error',
       from: { path: '^src/adapters/' },

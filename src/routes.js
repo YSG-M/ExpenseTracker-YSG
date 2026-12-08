@@ -49,6 +49,9 @@ export const routes = [
   { method: 'POST', pattern: '/api/transactions/:id/restore', handler: transactions.restore },
 
   { method: 'GET', pattern: '/api/fx/rate', handler: fx.rate },
+  { method: 'GET', pattern: '/api/fx/rates', handler: fx.list },
+  { method: 'POST', pattern: '/api/fx/rates', handler: fx.setManual },
+  { method: 'POST', pattern: '/api/fx/update', handler: fx.updateNow },
 ];
 
 /**

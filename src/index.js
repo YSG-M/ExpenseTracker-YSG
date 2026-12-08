@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { HttpError, json } from './http.js';
 import { matchRoute } from './routes.js';
 import { ValidationError } from './core/validate.js';
+import { updateLatestRates } from './jobs/fx-update.js';
 import { readSessionCookie, verifySession } from './auth/session.js';
 
 export default {
@@ -20,8 +21,18 @@ export default {
     }
   },
 
-  async scheduled() {
-    // Daily jobs (exchange rates) are registered here when they are built.
+  /** Daily cron (wrangler.toml): download the latest exchange rates. */
+  async scheduled(
+    /** @type {unknown} */ _event,
+    /** @type {import('./config.js').Env} */ env,
+    /** @type {{ waitUntil: (p: Promise<unknown>) => void }} */ ctx,
+  ) {
+    const config = loadConfig(env);
+    ctx.waitUntil(
+      updateLatestRates(config.db).catch((err) =>
+        console.error('daily rate update failed:', err instanceof Error ? err.message : err),
+      ),
+    );
   },
 };
 

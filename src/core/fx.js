@@ -3,6 +3,8 @@
 // its own currency, i.e. 1 / row.rate (or 1 for the base currency itself).
 import { convertCents } from '../../public/shared/money.js';
 import * as v from './validate.js';
+import { isDate } from '../../public/shared/period.js';
+import { isCurrency } from '../../public/shared/currencies.js';
 
 const MIN_RATE = 1e-9;
 const MAX_RATE = 1e9;
@@ -43,4 +45,29 @@ export function cleanManualRate(input, base) {
 /** Error text when a rate is missing. @param {string} currency */
 export function missingRateMessage(currency) {
   return `缺少 ${currency} 汇率，请填一个`;
+}
+
+/**
+ * Validates a Frankfurter response (untrusted): { base, date, rates: { CNY: 5.15, ... } }.
+ * Keeps only supported currencies with positive finite rates. Throws when the shape is wrong.
+ * @param {unknown} body @param {string} base
+ * @returns {{ date: string, rates: Record<string, number> }}
+ */
+export function cleanRatesResponse(body, base) {
+  const obj = /** @type {Record<string, any>} */ (body && typeof body === 'object' ? body : {});
+  if (obj.base !== base) throw new Error('rates response: wrong base');
+  if (!isDate(obj.date)) throw new Error('rates response: bad date');
+  if (!obj.rates || typeof obj.rates !== 'object' || Array.isArray(obj.rates))
+    throw new Error('rates response: no rates');
+  const entries = Object.entries(obj.rates).filter(([code]) => isCurrency(code) && code !== base);
+  for (const [code, value] of entries) {
+    if (!isValidRate(value)) throw new Error(`rates response: bad rate for ${code}`);
+  }
+  if (!entries.length) throw new Error('rates response: empty');
+  return { date: obj.date, rates: Object.fromEntries(entries) };
+}
+
+/** @param {unknown} value */
+function isValidRate(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= MIN_RATE && value <= MAX_RATE;
 }

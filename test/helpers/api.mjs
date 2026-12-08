@@ -4,6 +4,16 @@ import { createTestEnv } from './d1.mjs';
 
 const BASE = 'https://ledger.test';
 
+/** Tests never reach the network: the rate source answers 404 unless a test sets ratesSource.respond. */
+export const ratesSource = {
+  calls: /** @type {string[]} */ ([]),
+  respond: (_url) => new Response('{"message":"not found"}', { status: 404 }),
+};
+globalThis.fetch = async (url) => {
+  ratesSource.calls.push(String(url));
+  return ratesSource.respond(String(url));
+};
+
 export async function createClient() {
   const env = createTestEnv();
   const login = await worker.fetch(

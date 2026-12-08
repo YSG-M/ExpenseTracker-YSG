@@ -10,6 +10,7 @@ import { getRow } from '../db/catalog.js';
 import { readSettings } from '../db/settings.js';
 import { allTagIds } from '../db/tags.js';
 import { resolveRate, saveRateStatement } from '../db/fx.js';
+import { tryFetchDate } from '../jobs/fx-update.js';
 import * as repo from '../db/transactions.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
@@ -23,7 +24,9 @@ const RECENT_DAYS = 60;
 
 /** @param {D1Database} db @param {string} base @param {string} currency @param {string} date */
 async function requireRate(db, base, currency, date) {
-  const rate = await resolveRate(db, base, currency, date);
+  let rate = await resolveRate(db, base, currency, date);
+  if (rate === null && (await tryFetchDate(db, base, date)))
+    rate = await resolveRate(db, base, currency, date);
   if (rate === null) throw new HttpError(422, missingRateMessage(currency), { missing_rate: currency });
   return rate;
 }
