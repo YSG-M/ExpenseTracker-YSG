@@ -1,5 +1,6 @@
 // iOS-style bottom sheet with 取消 / title / 完成 header.
 import { h, errorText } from './dom.js';
+import { t } from '../i18n.js';
 
 /**
  * Opens a sheet. onSave may throw; its message is shown and the sheet stays open.
@@ -7,7 +8,7 @@ import { h, errorText } from './dom.js';
  * @param {{ title: string, body: Node[], saveLabel?: string, onSave?: () => Promise<void> | void, onClose?: () => void }} opts
  * @returns {() => void} close
  */
-export function openSheet({ title, body, saveLabel = '完成', onSave, onClose }) {
+export function openSheet({ title, body, saveLabel = t('完成'), onSave, onClose }) {
   const error = h('p', { class: 'error-text', role: 'alert' });
   const save = h('button', { type: 'button', class: 'sheet-save' }, saveLabel);
   const panel = h(
@@ -16,7 +17,7 @@ export function openSheet({ title, body, saveLabel = '完成', onSave, onClose }
     h(
       'header',
       { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'sheet-cancel', onclick: () => close() }, '取消'),
+      h('button', { type: 'button', class: 'sheet-cancel', onclick: () => close() }, t('取消')),
       h('h2', null, title),
       onSave ? save : h('span'),
     ),
@@ -61,7 +62,7 @@ export function dangerButton(label, run) {
   btn.addEventListener('click', async () => {
     if (!armed) {
       armed = true;
-      btn.textContent = `再点一次确认${label}`;
+      btn.textContent = t('再点一次确认{label}', { label });
       return;
     }
     await run();

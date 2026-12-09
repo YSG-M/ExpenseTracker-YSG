@@ -9,6 +9,8 @@ import { listAccounts } from '../db/accounts.js';
 import { listTags } from '../db/tags.js';
 import { listParticipants } from '../db/participants.js';
 import { dumpAll, replaceAll } from '../db/backup.js';
+import { ValidationError } from '../core/validate.js';
+import { displayName } from '../../public/shared/presets.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
 
@@ -16,8 +18,9 @@ const MAX_CSV_ROWS = 100_000;
 const MAX_RESTORE_BYTES = 5 * 1024 * 1024;
 
 /** GET ?from=&to= → CSV file. @param {Ctx} ctx */
-export async function csv({ url, config }) {
+export async function csv({ request, url, config }) {
   const filter = cleanFilter(url.searchParams);
+  const lang = request.headers.get('x-lang') === 'en' ? 'en' : 'zh';
   const [{ entries }, categories, accounts, tags, people] = await Promise.all([
     listEntries(config.db, filter, MAX_CSV_ROWS),
     listCategories(config.db),
@@ -25,23 +28,25 @@ export async function csv({ url, config }) {
     listTags(config.db),
     listParticipants(config.db),
   ]);
-  const name = (/** @type {{ id: number, name: string }[]} */ list, /** @type {number | null} */ id) =>
-    list.find((x) => x.id === id)?.name ?? '';
+  const name = (/** @type {{ id: number, name: string }[]} */ list, /** @type {number | null} */ id) => {
+    const row = list.find((x) => x.id === id);
+    return row ? displayName(row, lang) : '';
+  };
   const names = {
     category: (/** @type {number | null} */ id) => {
       const c = categories.find((x) => x.id === id);
       if (!c) return { parent: '', child: '' };
       return c.parent_id
-        ? { parent: name(categories, c.parent_id), child: c.name }
-        : { parent: c.name, child: '' };
+        ? { parent: name(categories, c.parent_id), child: displayName(c, lang) }
+        : { parent: displayName(c, lang), child: '' };
     },
     account: (/** @type {number} */ id) => name(accounts, id),
     tags: (/** @type {number[]} */ ids) => ids.map((id) => name(/** @type {any} */ (tags), id)).join(' '),
     participants: (/** @type {number[]} */ ids) =>
       ids.map((id) => name(/** @type {any} */ (people), id)).join(' '),
   };
-  const rows = [...entries].reverse().map((e) => entryRow(e, names));
-  return new Response(toCsv(rows), {
+  const rows = [...entries].reverse().map((e) => entryRow(e, names, lang));
+  return new Response(toCsv(rows, lang), {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
       'content-disposition': `attachment; filename="ledger-${filter.from}-${filter.to}.csv"`,
@@ -70,7 +75,9 @@ export async function restore({ request, config }) {
     tables = validateBackup(await readJson(request, MAX_RESTORE_BYTES));
   } catch (err) {
     if (err instanceof HttpError) throw err;
-    throw new HttpError(400, `备份文件不对：${err instanceof Error ? err.message : err}`);
+    const detail =
+      err instanceof ValidationError ? { text: err.key, params: err.params } : { text: String(err) };
+    throw new HttpError(400, '备份文件不对：{detail}', {}, { detail });
   }
   try {
     await replaceAll(config.db, tables);

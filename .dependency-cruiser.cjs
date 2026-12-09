@@ -56,7 +56,7 @@ module.exports = {
       name: 'charts-ui-leaf',
       severity: 'error',
       from: { path: '^public/js/(charts|ui)/' },
-      to: { path: '^public/js/(views|api|store|main)' },
+      to: { path: '^public/js/(views|api|store|main|app)' },
     },
   ],
   options: { doNotFollow: { path: 'node_modules' }, moduleSystems: ['es6'] },

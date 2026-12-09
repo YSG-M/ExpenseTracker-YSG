@@ -3,6 +3,8 @@
 import { h } from '../ui/dom.js';
 import { svg } from './svg.js';
 import { attachTip } from './tooltip.js';
+import { t } from '../i18n.js';
+import { shortMonth } from '../ui/format.js';
 
 /**
  * @typedef {{ month: string, income_cents: number, expense_cents: number, net_cents: number }} TrendMonth
@@ -48,7 +50,7 @@ export function trendChart(months, fmt) {
     viewBox: `0 0 ${W} ${H}`,
     class: 'trend',
     role: 'img',
-    'aria-label': '近几个月收入和支出',
+    'aria-label': t('近几个月收入和支出'),
   });
 
   for (const v of [max, (max + min) / 2, min]) {
@@ -73,16 +75,16 @@ export function trendChart(months, fmt) {
         svg(
           'text',
           { x: PAD.left + (i + 0.5) * slot, y: H - 6, 'text-anchor': 'middle', class: 'tick' },
-          `${Number(m.month.slice(5))}月`,
+          shortMonth(m.month),
         ),
       );
     }
     const hit = svg('rect', { x: PAD.left + i * slot, y: PAD.top, width: slot, height: plotH, class: 'hit' });
     attachTip(hit, () => [
       m.month,
-      `收入 ${fmt(m.income_cents)}`,
-      `支出 ${fmt(m.expense_cents)}`,
-      `结余 ${fmt(m.net_cents)}`,
+      t('收入 {amount}', { amount: fmt(m.income_cents) }),
+      t('支出 {amount}', { amount: fmt(m.expense_cents) }),
+      t('结余 {amount}', { amount: fmt(m.net_cents) }),
     ]);
     root.append(hit);
     return `${PAD.left + (i + 0.5) * slot},${y(m.net_cents)}`;
@@ -95,7 +97,13 @@ export function trendChart(months, fmt) {
 function legend() {
   const item = (/** @type {string} */ cls, /** @type {string} */ label) =>
     h('span', { class: 'legend-item' }, h('span', { class: `swatch-key ${cls}` }), label);
-  return h('div', { class: 'legend' }, item('income', '收入'), item('expense', '支出'), item('net', '结余'));
+  return h(
+    'div',
+    { class: 'legend' },
+    item('income', t('收入')),
+    item('expense', t('支出')),
+    item('net', t('结余')),
+  );
 }
 
 /** The numbers behind the chart. @param {TrendMonth[]} months @param {(cents: number) => string} fmt */
@@ -105,11 +113,11 @@ function table(months, fmt) {
   return h(
     'details',
     { class: 'table-view' },
-    h('summary', null, '查看数字'),
+    h('summary', null, t('查看数字')),
     h(
       'table',
       null,
-      h('thead', null, row(['月份', '收入', '支出', '结余'], 'th')),
+      h('thead', null, row([t('月份'), t('收入'), t('支出'), t('结余')], 'th')),
       h(
         'tbody',
         null,

@@ -85,7 +85,7 @@ test('checkEntry: category kind, archived refs, tags, transfer rules', () => {
   const refs = { account: acc(), toAccount: null, category: cat(), knownTagIds: new Set([5]) };
   assert.doesNotThrow(() => checkEntry(base, refs));
   assert.throws(() => checkEntry(base, { ...refs, category: cat({ kind: 'income' }) }), /不一致/);
-  assert.throws(() => checkEntry(base, { ...refs, account: acc({ archived: true }) }), /账户已归档/);
+  assert.throws(() => checkEntry(base, { ...refs, account: acc({ archived: true }) }), /账户已停用/);
   assert.doesNotThrow(() =>
     checkEntry(base, { ...refs, account: acc({ archived: true }), before: { account_id: 1 } }),
   );

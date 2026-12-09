@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { HttpError, json } from './http.js';
 import { matchRoute } from './routes.js';
 import { ValidationError } from './core/validate.js';
+import { translate } from '../public/shared/i18n.js';
 import { updateLatestRates } from './jobs/fx-update.js';
 import { readSessionCookie, verifySession } from './auth/session.js';
 
@@ -14,10 +15,12 @@ export default {
     try {
       return await handleApi(request, env, url);
     } catch (err) {
-      if (err instanceof HttpError) return json({ ...err.data, error: err.message }, err.status);
-      if (err instanceof ValidationError) return json({ error: err.message }, 400);
+      const lang = request.headers.get('x-lang') === 'en' ? 'en' : 'zh';
+      if (err instanceof HttpError)
+        return json({ ...err.data, error: translate(lang, err.key, err.params) }, err.status);
+      if (err instanceof ValidationError) return json({ error: translate(lang, err.key, err.params) }, 400);
       console.error('api error', request.method, url.pathname, err);
-      return json({ error: '服务器出错了，请稍后再试' }, 500);
+      return json({ error: translate(lang, '服务器出错了，请稍后再试') }, 500);
     }
   },
 

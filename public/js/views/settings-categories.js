@@ -1,6 +1,6 @@
 // 设置 › 分类: expense / income trees, add, edit, move under a parent, merge, archive, reorder.
 import { call } from '../api.js';
-import { store, refresh, categoryTree } from '../store.js';
+import { store, refresh, categoryTree, nameToSave } from '../store.js';
 import { h, badge } from '../ui/dom.js';
 import { openSheet, dangerButton } from '../ui/sheet.js';
 import { textField, selectField, swatchField, segmented, group } from '../ui/fields.js';
@@ -8,6 +8,7 @@ import { moveButtons } from '../ui/reorder.js';
 import { toast } from '../ui/toast.js';
 import { stopOrDeleteRows } from './catalog-actions.js';
 import { iconField } from '../ui/icon-field.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('../store.js').Category} Category */
 /** @typedef {import('../ui/nav.js').Stack} Stack */
@@ -16,13 +17,13 @@ const view = { kind: /** @type {'expense' | 'income'} */ ('expense'), reordering
 
 /** @type {import('../ui/nav.js').Page} */
 export const categoriesPage = {
-  title: '分类',
-  action: { label: '＋', aria: '添加分类', run: (stack) => editCategory(null, stack) },
+  title: t('分类'),
+  action: { label: '＋', aria: t('添加分类'), run: (stack) => editCategory(null, stack) },
   async render(content, stack) {
     await refresh('categories', 'settings');
     const kinds = [
-      { value: 'expense', label: '支出' },
-      { value: 'income', label: '收入' },
+      { value: 'expense', label: t('支出') },
+      { value: 'income', label: t('收入') },
     ];
     const tabs = segmented(kinds, view.kind, (k) => {
       view.kind = /** @type {'expense' | 'income'} */ (k);
@@ -58,11 +59,11 @@ export const categoriesPage = {
           class: 'link-btn',
           onclick: () => ((view.reordering = !view.reordering), stack.refresh()),
         },
-        view.reordering ? '完成排序' : '调整顺序',
+        view.reordering ? t('完成排序') : t('调整顺序'),
       ),
       ...(archived.length
         ? group(
-            '已停用（点一下恢复）',
+            t('已停用（点一下恢复）'),
             archived.map((c) =>
               h(
                 'button',
@@ -81,9 +82,9 @@ export const categoriesPage = {
 function categoryRow(c, stack, trailing, child = false) {
   const special =
     c.id === store.settings.salary_category_id
-      ? '工资'
+      ? t('工资')
       : c.id === store.settings.cpf_category_id
-        ? 'CPF 自动'
+        ? t('公积金 自动')
         : '';
   return h(
     'button',
@@ -114,7 +115,7 @@ function parentOptions(c) {
     (x) => x.kind === view.kind && x.parent_id === null && !x.archived && x.id !== c?.id,
   );
   return [
-    { value: '', label: '无（一级分类）' },
+    { value: '', label: t('无（一级分类）') },
     ...tops.map((x) => ({ value: String(x.id), label: `${x.icon} ${x.name}` })),
   ];
 }
@@ -123,7 +124,7 @@ function parentOptions(c) {
 function manageRows(c, close, stack) {
   const targets = store.categories.filter((x) => x.kind === c.kind && !x.archived && x.id !== c.id);
   const into = selectField(
-    '合并到',
+    t('合并到'),
     targets.map((x) => ({ value: String(x.id), label: `${x.icon} ${x.name}` })),
     '',
   );
@@ -134,35 +135,35 @@ function manageRows(c, close, stack) {
     stack.refresh();
   };
   return [
-    ...group('合并', [
+    ...group(t('合并'), [
       into.el,
-      dangerButton('合并', () => run('merge', { into: Number(into.value()) }, '已合并')),
+      dangerButton(t('合并'), () => run('merge', { into: Number(into.value()) }, t('已合并'))),
     ]),
-    h('p', { class: 'group-footer' }, '合并会把这个分类的所有记录移到目标分类，然后停用这个分类。'),
+    h('p', { class: 'group-footer' }, t('合并会把这个分类的所有记录移到目标分类，然后停用这个分类。')),
     ...stopOrDeleteRows('/api/categories', c, close, stack),
   ];
 }
 
 /** @param {Category | null} c @param {Stack} stack */
 function editCategory(c, stack) {
-  const name = textField('名称', c?.name ?? '', { maxlength: 20 });
-  const icon = iconField(c?.icon ?? '', '一个表情；子分类不填就用上级的');
-  const parent = selectField('上级分类', parentOptions(c), c?.parent_id ? String(c.parent_id) : '');
+  const name = textField(t('名称'), c?.name ?? '', { maxlength: 20 });
+  const icon = iconField(c?.icon ?? '', t('一个表情；子分类不填就用上级的'));
+  const parent = selectField(t('上级分类'), parentOptions(c), c?.parent_id ? String(c.parent_id) : '');
   const color = swatchField(c?.color ?? '');
   /** @type {() => void} */
   let close = () => {};
   close = openSheet({
-    title: c ? '编辑分类' : `新${view.kind === 'expense' ? '支出' : '收入'}分类`,
+    title: c ? t('编辑分类') : view.kind === 'expense' ? t('新支出分类') : t('新收入分类'),
     body: [
       ...group('', [name.el, icon.el, parent.el]),
-      ...group('选个图标', [icon.picker]),
-      ...group('颜色', [color.el]),
+      ...group(t('选个图标'), [icon.picker]),
+      ...group(t('颜色'), [color.el]),
       ...(c ? manageRows(c, () => close(), stack) : []),
     ],
     async onSave() {
       const body = {
         kind: view.kind,
-        name: name.value(),
+        name: nameToSave(c, name.value()),
         icon: icon.value(),
         color: color.value(),
         parent_id: parent.value() ? Number(parent.value()) : null,

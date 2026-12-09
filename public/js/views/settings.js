@@ -12,6 +12,7 @@ import { participantsPage } from './settings-participants.js';
 import { ratesPage } from './settings-rates.js';
 import { budgetsPage } from './settings-budgets.js';
 import { backupPage } from './settings-backup.js';
+import { t, lang, setLang, LANG_NAMES } from '../i18n.js';
 
 /** @param {string} label @param {string} detail @param {() => void} onclick */
 const linkRow = (label, detail, onclick) =>
@@ -25,38 +26,72 @@ const linkRow = (label, detail, onclick) =>
 
 /** @type {import('../ui/nav.js').Page} */
 export const settingsPage = {
-  title: '设置',
+  title: t('设置'),
   async render(content, stack) {
     await refresh('settings', 'categories', 'tags');
     const s = store.settings;
     const activeCats = store.categories.filter((c) => !c.archived).length;
     content.append(
       ...group('', [
-        linkRow('分类', `${activeCats} 个`, () => stack.push(categoriesPage)),
-        linkRow('标签', `${store.tags.filter((t) => !t.archived).length} 个`, () => stack.push(tagsPage)),
-        linkRow('参与者', `${store.participants.filter((p) => !p.archived).length} 人`, () =>
-          stack.push(participantsPage),
+        linkRow(t('分类'), t('{count} 个', { count: activeCats }), () => stack.push(categoriesPage)),
+        linkRow(t('标签'), t('{count} 个', { count: store.tags.filter((tag) => !tag.archived).length }), () =>
+          stack.push(tagsPage),
         ),
-        linkRow('预算', '', () => stack.push(budgetsPage)),
-        linkRow('导出与备份', 'CSV / JSON', () => stack.push(backupPage)),
+        linkRow(
+          t('参与者'),
+          t('{count} 人', { count: store.participants.filter((p) => !p.archived).length }),
+          () => stack.push(participantsPage),
+        ),
+        linkRow(t('预算'), '', () => stack.push(budgetsPage)),
+        linkRow(t('导出与备份'), 'CSV / JSON', () => stack.push(backupPage)),
       ]),
-      ...group('币种', [
-        linkRow('主币种', `${s.base_currency} ${CURRENCIES[s.base_currency] ?? ''}`, () => editBase(stack)),
-        linkRow('汇率', '自动更新', () => stack.push(ratesPage)),
+      ...group(t('币种'), [
+        linkRow(t('主币种'), `${s.base_currency} ${t(CURRENCIES[s.base_currency] ?? '')}`, () =>
+          editBase(stack),
+        ),
+        linkRow(t('汇率'), t('自动更新'), () => stack.push(ratesPage)),
       ]),
-      h('p', { class: 'group-footer' }, '报表和预算都按主币种算。有记录以后就不能再改。'),
-      ...group('工资与 CPF', [
-        linkRow('CPF 比例', `${Math.round(s.cpf_rate * 10000) / 100}%`, () => editCpf(stack)),
-        linkRow('工资分类', categoryName(s.salary_category_id), () => editCpf(stack)),
-        linkRow('CPF 分类', categoryName(s.cpf_category_id), () => editCpf(stack)),
+      h('p', { class: 'group-footer' }, t('报表和预算都按主币种算。有记录以后就不能再改。')),
+      ...group(t('工资与公积金'), [
+        linkRow(t('公积金比例'), `${Math.round(s.cpf_rate * 10000) / 100}%`, () => editCpf(stack)),
+        linkRow(t('工资分类'), categoryName(s.salary_category_id), () => editCpf(stack)),
+        linkRow(t('公积金分类'), categoryName(s.cpf_category_id), () => editCpf(stack)),
       ]),
-      h('p', { class: 'group-footer' }, '记工资时填税前金额，系统会自动按比例生成一笔 CPF 支出。'),
+      h('p', { class: 'group-footer' }, t('记工资时填税前金额，系统会自动按比例生成一笔公积金（CPF）支出。')),
+      ...group('', [linkRow(t('语言'), LANG_NAMES[lang()], pickLanguage)]),
       ...group('', [
-        h('button', { type: 'button', class: 'row row-button danger', onclick: logout }, '退出登录'),
+        h('button', { type: 'button', class: 'row row-button danger', onclick: logout }, t('退出登录')),
       ]),
     );
   },
 };
+
+/** Switching reloads the page in the new language; the login stays. */
+function pickLanguage() {
+  const choose = (/** @type {'zh' | 'en'} */ next) => {
+    setLang(next);
+    location.reload();
+  };
+  openSheet({
+    title: t('语言'),
+    body: group(
+      '',
+      /** @type {const} */ (['zh', 'en']).map((code) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'row cell',
+            'aria-pressed': String(code === lang()),
+            onclick: () => choose(code),
+          },
+          h('span', { class: 'cell-main' }, LANG_NAMES[code]),
+          code === lang() ? h('span', { class: 'muted' }, '✓') : null,
+        ),
+      ),
+    ),
+  });
+}
 
 /** @param {import('../ui/nav.js').Stack} stack */
 function editBase(stack) {
@@ -65,12 +100,12 @@ function editBase(stack) {
     return;
   }
   const base = selectField(
-    '主币种',
-    Object.entries(CURRENCIES).map(([value, label]) => ({ value, label: `${value} ${label}` })),
+    t('主币种'),
+    Object.entries(CURRENCIES).map(([value, label]) => ({ value, label: `${value} ${t(label)}` })),
     store.settings.base_currency,
   );
   openSheet({
-    title: '主币种',
+    title: t('主币种'),
     body: group('', [base.el]),
     async onSave() {
       await call('PUT', '/api/settings', { base_currency: base.value() });
@@ -89,16 +124,16 @@ const categoryOptions = (kind) =>
 /** @param {import('../ui/nav.js').Stack} stack */
 function editCpf(stack) {
   const s = store.settings;
-  const rate = textField('CPF 比例 %', String(Math.round(s.cpf_rate * 10000) / 100), {
+  const rate = textField(t('公积金比例 %'), String(Math.round(s.cpf_rate * 10000) / 100), {
     inputmode: 'decimal',
   });
-  const salary = selectField('工资分类', categoryOptions('income'), String(s.salary_category_id));
-  const cpf = selectField('CPF 分类', categoryOptions('expense'), String(s.cpf_category_id));
+  const salary = selectField(t('工资分类'), categoryOptions('income'), String(s.salary_category_id));
+  const cpf = selectField(t('公积金分类'), categoryOptions('expense'), String(s.cpf_category_id));
   openSheet({
-    title: '工资与 CPF',
+    title: t('工资与公积金'),
     body: [
       ...group('', [rate.el, salary.el, cpf.el]),
-      h('p', { class: 'group-footer' }, '个人 CPF 缴费比例随年龄变化，55 岁以下一般是 20%。'),
+      h('p', { class: 'group-footer' }, t('个人公积金（CPF）缴费比例随年龄变化，55 岁以下一般是 20%。')),
     ],
     async onSave() {
       await call('PUT', '/api/settings', {

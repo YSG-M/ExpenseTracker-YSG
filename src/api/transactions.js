@@ -2,7 +2,7 @@
 import { json, readJson, found, HttpError } from '../http.js';
 import * as v from '../core/validate.js';
 import { cleanEntry, checkEntry, cleanFilter, MAX_LIST } from '../core/entries.js';
-import { crossConvert, cleanManualRate, missingRateMessage } from '../core/fx.js';
+import { crossConvert, cleanManualRate, MISSING_RATE } from '../core/fx.js';
 import { cpfTwin } from '../core/salary.js';
 import { parseSettings } from '../core/settings.js';
 import { convertCents } from '../../public/shared/money.js';
@@ -28,7 +28,7 @@ async function requireRate(db, base, currency, date) {
   let rate = await resolveRate(db, base, currency, date);
   if (rate === null && (await tryFetchDate(db, base, date)))
     rate = await resolveRate(db, base, currency, date);
-  if (rate === null) throw new HttpError(422, missingRateMessage(currency), { missing_rate: currency });
+  if (rate === null) throw new HttpError(422, MISSING_RATE, { missing_rate: currency }, { currency });
   return rate;
 }
 
@@ -88,7 +88,7 @@ async function prepare(db, input, before) {
 /** @param {D1Database} db @param {number} id */
 async function editableEntry(db, id) {
   const before = found(await repo.getEntry(db, id), '记录');
-  if (before.linked_id) throw new v.ValidationError('CPF 自动记录跟着工资走，请改那笔工资');
+  if (before.linked_id) throw new v.ValidationError('公积金自动记录跟着工资走，请改那笔工资');
   if (before.deleted_at) throw new v.ValidationError('这条记录已删除');
   return before;
 }
@@ -135,7 +135,7 @@ export async function remove({ config, params }) {
 /** Undo a delete. @param {Ctx} ctx */
 export async function restore({ config, params }) {
   const before = found(await repo.getEntry(config.db, params.id), '记录');
-  if (before.linked_id) throw new v.ValidationError('CPF 自动记录跟着工资走，请恢复那笔工资');
+  if (before.linked_id) throw new v.ValidationError('公积金自动记录跟着工资走，请恢复那笔工资');
   await repo.setDeleted(config.db, before.id, null);
   return json({ entry: await repo.getEntry(config.db, before.id) });
 }

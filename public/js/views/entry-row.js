@@ -2,6 +2,7 @@
 import { store, byId } from '../store.js';
 import { h, badge } from '../ui/dom.js';
 import { formatCents } from '../../shared/money.js';
+import { t } from '../i18n.js';
 
 /**
  * @typedef {{ id: number, kind: 'expense' | 'income' | 'transfer', account_id: number, to_account_id: number | null,
@@ -34,7 +35,9 @@ function subtitle(e) {
     .filter(Boolean);
   const who = people.map((p) => `${p?.icon} ${p?.name}`.trim()).join(' ');
   const account = e.kind === 'transfer' ? '' : byId(store.accounts, e.account_id)?.name;
-  return [e.note, ...tags.map((t) => `#${t}`), who, account].filter(Boolean).join(' · ');
+  return [e.linked_id ? t(e.note) : e.note, ...tags.map((name) => `#${name}`), who, account]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** @param {Entry} e */
@@ -61,7 +64,12 @@ export function entryRow(e, onOpen) {
     h(
       'span',
       { class: 'cell-main' },
-      h('span', { class: 'cell-title' }, title(e), e.linked_id ? h('span', { class: 'chip' }, '自动') : null),
+      h(
+        'span',
+        { class: 'cell-title' },
+        title(e),
+        e.linked_id ? h('span', { class: 'chip' }, t('自动')) : null,
+      ),
       h('span', { class: 'cell-sub' }, subtitle(e)),
     ),
     entryAmount(e),

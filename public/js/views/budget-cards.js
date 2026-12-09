@@ -5,6 +5,7 @@ import { h } from '../ui/dom.js';
 import { ring } from '../charts/ring.js';
 import { formatCents } from '../../shared/money.js';
 import { localToday } from '../../shared/period.js';
+import { t } from '../i18n.js';
 
 /**
  * @typedef {{ id: number, name: string, amount_cents: number, spent_cents: number, remaining_cents: number,
@@ -19,11 +20,15 @@ export async function budgetCards(onManage, month) {
   const data = await call('GET', `/api/budgets/progress?month=${m}&today=${today}`);
   if (!data.budgets.length) {
     return [
-      h('button', { type: 'button', class: 'link-btn', onclick: onManage }, '＋ 设一个月预算（比如生活费）'),
+      h(
+        'button',
+        { type: 'button', class: 'link-btn', onclick: onManage },
+        t('＋ 设一个月预算（比如生活费）'),
+      ),
     ];
   }
   return [
-    h('h3', { class: 'group-header' }, m === today.slice(0, 7) ? '本月预算' : '预算'),
+    h('h3', { class: 'group-header' }, m === today.slice(0, 7) ? t('本月预算') : t('预算')),
     h('div', { class: 'group' }, ...data.budgets.map((b) => card(b, onManage))),
   ];
 }
@@ -32,9 +37,14 @@ export async function budgetCards(onManage, month) {
 function card(b, onManage) {
   const base = store.settings.base_currency;
   const fmt = (/** @type {number} */ c) => formatCents(c, base);
-  const left = b.remaining_cents >= 0 ? `剩 ${fmt(b.remaining_cents)}` : `超出 ${fmt(-b.remaining_cents)}`;
+  const left =
+    b.remaining_cents >= 0
+      ? t('剩 {amount}', { amount: fmt(b.remaining_cents) })
+      : t('超出 {amount}', { amount: fmt(-b.remaining_cents) });
   const perDay =
-    b.per_day_cents !== null && b.remaining_cents > 0 ? ` · 每天还能花 ${fmt(b.per_day_cents)}` : '';
+    b.per_day_cents !== null && b.remaining_cents > 0
+      ? t(' · 每天还能花 {amount}', { amount: fmt(b.per_day_cents) })
+      : '';
   return h(
     'button',
     { type: 'button', class: 'row cell budget', onclick: onManage },
@@ -46,9 +56,13 @@ function card(b, onManage) {
         'span',
         { class: 'cell-title' },
         b.name,
-        b.overridden ? h('span', { class: 'chip' }, '本月调整') : null,
+        b.overridden ? h('span', { class: 'chip' }, t('本月调整')) : null,
       ),
-      h('span', { class: 'cell-sub' }, `已花 ${fmt(b.spent_cents)} / ${fmt(b.amount_cents)}`),
+      h(
+        'span',
+        { class: 'cell-sub' },
+        t('已花 {spent} / {total}', { spent: fmt(b.spent_cents), total: fmt(b.amount_cents) }),
+      ),
       h('span', { class: `cell-sub budget-left ${b.status}` }, left + perDay),
     ),
   );

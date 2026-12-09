@@ -8,6 +8,7 @@ import { formatCents } from '../../shared/money.js';
 import { recordsPage } from './records.js';
 import { entryRow } from './entry-row.js';
 import { openEntrySheet } from './entry-sheet.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('../ui/nav.js').Stack} Stack */
 /** @typedef {{ from: string, to: string, label: string }} Range */
@@ -31,12 +32,12 @@ export function tiles(s) {
   return h(
     'div',
     { class: 'tiles' },
-    tile('支出', fmt(s.expense_cents)),
-    tile('收入', fmt(s.income_cents)),
-    tile('结余', fmt(s.balance_cents)),
-    tile('储蓄率', s.savings_rate === null ? '—' : `${s.savings_rate}%`),
-    tile('日均支出', fmt(s.daily_avg_cents)),
-    tile('CPF', fmt(s.cpf_cents)),
+    tile(t('支出'), fmt(s.expense_cents)),
+    tile(t('收入'), fmt(s.income_cents)),
+    tile(t('结余'), fmt(s.balance_cents)),
+    tile(t('储蓄率'), s.savings_rate === null ? '—' : `${s.savings_rate}%`),
+    tile(t('日均支出'), fmt(s.daily_avg_cents)),
+    tile(t('公积金'), fmt(s.cpf_cents)),
   );
 }
 
@@ -60,7 +61,7 @@ function slices(rows) {
       id: OTHER_ID,
       value: cents,
       color: '#8E8E93',
-      label: '其他',
+      label: t('其他'),
       detail: `${fmt(cents)} · ${pct}%`,
     });
   }
@@ -103,9 +104,9 @@ export function categorySection(
   /** @type {CatRow[]} */ rows,
   /** @type {Range} */ range,
   /** @type {Stack} */ stack,
-  title = '支出构成',
+  title = t('支出构成'),
 ) {
-  if (!rows.length) return [h('p', { class: 'empty muted' }, '这段时间没有支出')];
+  if (!rows.length) return [h('p', { class: 'empty muted' }, t('这段时间没有支出'))];
   const total = rows.reduce((s, r) => s + r.cents, 0);
   const open = (/** @type {number} */ id) => {
     const row = rows.find((r) => r.id === id);
@@ -114,7 +115,11 @@ export function categorySection(
   const list = rankedRows(rows, (r) => openCategory(r, range, stack));
   return [
     h('h3', { class: 'group-header' }, title),
-    h('div', { class: 'group donut-box' }, donut(slices(rows), { title: '支出', value: fmt(total) }, open)),
+    h(
+      'div',
+      { class: 'group donut-box' },
+      donut(slices(rows), { title: t('支出'), value: fmt(total) }, open),
+    ),
     h('div', { class: 'group' }, ...list),
   ];
 }
@@ -123,15 +128,15 @@ export function categorySection(
 function openCategory(row, range, stack) {
   const c = byId(store.categories, row.id);
   const entries = () =>
-    stack.push(recordsPage({ title: c?.name ?? '明细', range, filters: { category: String(row.id) } }));
+    stack.push(recordsPage({ title: c?.name ?? t('明细'), range, filters: { category: String(row.id) } }));
   if (!row.children || row.children.length < 2) return entries();
   stack.push({
-    title: c?.name ?? '分类',
-    action: { label: '明细', run: entries },
+    title: c?.name ?? t('分类'),
+    action: { label: t('明细'), run: entries },
     render: (content, s) =>
       content.append(
         h('p', { class: 'muted small' }, range.label),
-        ...categorySection(row.children ?? [], range, s, '子分类'),
+        ...categorySection(row.children ?? [], range, s, t('子分类')),
       ),
   });
 }
@@ -154,12 +159,18 @@ function barSection(title, items, filterFor, range, stack) {
 
 /** @param {{ tag_id: number, cents: number }[]} tags @param {Range} range @param {Stack} stack */
 export function tagSection(tags, range, stack) {
-  const items = tags.map((t) => ({
-    id: t.tag_id,
-    label: `#${byId(store.tags, t.tag_id)?.name ?? '?'}`,
-    cents: t.cents,
+  const items = tags.map((row) => ({
+    id: row.tag_id,
+    label: `#${byId(store.tags, row.tag_id)?.name ?? '?'}`,
+    cents: row.cents,
   }));
-  return barSection('按标签（一笔有多个标签时每个都算）', items, (id) => ({ tag: String(id) }), range, stack);
+  return barSection(
+    t('按标签（一笔有多个标签时每个都算）'),
+    items,
+    (id) => ({ tag: String(id) }),
+    range,
+    stack,
+  );
 }
 
 /** Bar items for participant totals. @param {{ participant_id: number, cents: number }[]} people */
@@ -173,7 +184,7 @@ function personItems(people) {
 /** @param {{ participant_id: number, cents: number }[]} people @param {Range} range @param {Stack} stack */
 export function participantSection(people, range, stack) {
   const items = personItems(people);
-  const title = '按参与者支出（一笔有几个人，每人都算全额）';
+  const title = t('按参与者支出（一笔有几个人，每人都算全额）');
   return barSection(title, items, (id) => ({ participant: String(id), kind: 'expense' }), range, stack);
 }
 
@@ -181,7 +192,7 @@ export function participantSection(people, range, stack) {
 export function transferSection(people, range, stack) {
   const items = personItems(people);
   const filter = (/** @type {number} */ id) => ({ participant: String(id), kind: 'transfer' });
-  return barSection('转给别人（不算在支出里）', items, filter, range, stack);
+  return barSection(t('转给别人（不算在支出里）'), items, filter, range, stack);
 }
 
 /** @param {{ account_id: number, cents: number }[]} accounts @param {Range} range @param {Stack} stack */
@@ -191,14 +202,14 @@ export function accountSection(accounts, range, stack) {
     label: byId(store.accounts, a.account_id)?.name ?? '?',
     cents: a.cents,
   }));
-  return barSection('按账户支出', items, (id) => ({ account: String(id), kind: 'expense' }), range, stack);
+  return barSection(t('按账户支出'), items, (id) => ({ account: String(id), kind: 'expense' }), range, stack);
 }
 
 /** @param {any[]} top @param {Stack} stack */
 export function topSection(top, stack) {
   if (!top.length) return [];
   return group(
-    '最大的 5 笔支出',
+    t('最大的 5 笔支出'),
     top.map((e) => entryRow(e, (x) => openEntrySheet({ entry: x, onChange: stack.refresh }))),
   );
 }

@@ -42,10 +42,8 @@ export function cleanManualRate(input, base) {
   return { quote: currency, rate: 1 / value };
 }
 
-/** Error text when a rate is missing. @param {string} currency */
-export function missingRateMessage(currency) {
-  return `缺少 ${currency} 汇率，请填一个`;
-}
+/** Message key for a missing rate; its param is { currency }. */
+export const MISSING_RATE = '缺少 {currency} 汇率，请填一个';
 
 /**
  * Validates a Frankfurter response (untrusted): { base, date, rates: { CNY: 5.15, ... } }.

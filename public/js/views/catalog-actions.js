@@ -5,6 +5,7 @@ import { dangerButton } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
 import { h } from '../ui/dom.js';
 import { group } from '../ui/fields.js';
+import { t } from '../i18n.js';
 
 /**
  * @param {string} path  list endpoint, e.g. '/api/tags'
@@ -20,9 +21,9 @@ function stopOrDeleteButton(path, item, close, stack) {
     stack.refresh();
   };
   return item.used === false
-    ? dangerButton('删除', () => run(() => call('DELETE', `${path}/${item.id}`), '已删除'))
-    : dangerButton('停用', () =>
-        run(() => call('POST', `${path}/${item.id}/archive`, { archived: true }), '已停用'),
+    ? dangerButton(t('删除'), () => run(() => call('DELETE', `${path}/${item.id}`), t('已删除')))
+    : dangerButton(t('停用'), () =>
+        run(() => call('POST', `${path}/${item.id}/archive`, { archived: true }), t('已停用')),
       );
 }
 
@@ -31,8 +32,8 @@ export function stopOrDeleteRows(path, item, close, stack) {
   if (!item) return [];
   const note =
     item.used === false
-      ? '还没有账用过它，可以直接删除。'
-      : '已经有账用过它，只能停用：选的时候不再出现，以前的账照样显示。';
+      ? t('还没有账用过它，可以直接删除。')
+      : t('已经有账用过它，只能停用：选的时候不再出现，以前的账照样显示。');
   return [
     ...group('', [stopOrDeleteButton(path, item, close, stack)]),
     h('p', { class: 'group-footer' }, note),

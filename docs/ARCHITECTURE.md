@@ -73,7 +73,7 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `src/config.js` | read and validate env once (secrets, names) | — | everything else |
 | `src/api/` (`transactions`, `categories`, `tags`, `accounts`, `budgets`, `reports`, `fx`, `settings`, `backup`, `auth`) | HTTP handlers: parse + validate, call core/db, shape JSON | `core/`, `db/`, `http.js` | other `api/` files |
 | `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`, `report`, `csv` (Excel CSV, formula-injection guard), `backup` (backup format + validation, v2 with participants), `participants`, `home-sum` (首页自选支出: setting + sum)) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
-| `public/shared/` (`money.js`, `period.js`, `currencies.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list | nothing | everything |
+| `public/shared/` (`money.js`, `period.js`, `currencies.js`, `i18n.js` + `i18n-en.js`, `presets.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list, translation (Chinese text is the key, English table) and the names of built-in rows per language | nothing | everything |
 | `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags, participants, plus `used` flags and delete-if-unused (what counts as a use is one SQL list there); one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) `fx.js` (rate lookup) `budgets.js` (definitions, month overrides, expense per category) and `reports.js` (period totals, by category / tag / account, top 5, monthly totals), `backup.js` (dump / replace all tables in one batch)) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
 | `src/jobs/fx-update.js` | rate downloads: daily cron, "立即更新", and fetching a missing past date for an entry; records last run / error in settings (`fx_checked_at`, `fx_error`) | `adapters/`, `db/`, `core/` | `api/`, `auth/` |
@@ -87,9 +87,11 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | File | Owns |
 |---|---|
 | `index.html`, `css/base.css`, `css/components.css` | shell, iOS tokens (palette shared with Reminder), tab bar, sheets, lists |
-| `js/main.js` | boot, login gate, tab router |
+| `js/main.js` | boot: asks for the language on the first open of a device, then imports `app.js` |
+| `js/app.js` | login gate, tab router, labels of `index.html` |
+| `js/i18n.js` | the device's language (localStorage) and `t()` |
 | `js/api.js` | the only place that calls `fetch` (JSON, errors, 401 → login) |
-| `js/store.js` | cached categories, tags, accounts, settings for the session |
+| `js/store.js` | cached categories, tags, accounts, settings for the session; built-in rows get their name in the chosen language (`stored_name` keeps the database name) |
 | `js/views/home.js` | budget rings, this month's summary, recent entries |
 | `js/views/add-sheet.js` | quick-add / edit sheet with number pad |
 | `js/views/records.js` | day-grouped list, search, filters |
@@ -126,7 +128,8 @@ Checked by dependency-cruiser (`.dependency-cruiser.cjs`) in `npm run check`.
 | New report | SQL in `src/db/reports.js`, shaping in `src/core/report.js`, handler in `src/api/reports.js`, view in `public/js/views/reports.js` |
 | New table / column | new `migrations/000N_*.sql` + repo in `src/db/` |
 | New endpoint | handler in the owning `src/api/*.js` + one line in `src/routes.js` |
-| New screen | `public/js/views/<name>.js` exporting a `Page`; a tab → one line in `TABS` in `main.js`, a sub-page → `stack.push(page)` |
+| Any text the user sees | Chinese inside `t('…')` (with `{params}` for values) + its English in `public/shared/i18n-en.js`; server messages are Chinese keys, translated in `src/index.js` from `X-Lang`. `test/i18n/` fails on a missing or unused entry |
+| New screen | `public/js/views/<name>.js` exporting a `Page`; a tab → one line in `TABS` in `app.js`, a sub-page → `stack.push(page)` |
 | New external system | `src/adapters/<name>.js` |
 | New scheduled work | `src/jobs/<name>.js` + dispatch in `index.js` `scheduled` + cron in `wrangler.toml` |
 | One-off data fix | `scripts/` |
@@ -277,3 +280,9 @@ None open. Assumption to confirm when the UI is shown: base currency SGD.
 | dependency-cruiser | enforce §4 dependency direction |
 | jscpd | duplicate-code check |
 Tests use Node's built-in `node:test` and `node:sqlite` (Node 24, no dependency).
+
+### D08 2026-12-09 Two languages, Chinese text as the key
+- Context: the user wants 中文 and English, chosen per device on first open; built-in data follows the language.
+- Choice: gettext style. The Chinese text stays in the code inside `t()` and is the key into one English table shared by the page and the Worker (`public/shared/i18n-en.js`). The server keeps Chinese error keys and translates when it builds the response, using `X-Lang`. Built-in rows carry `preset_key` (migration 0006); a rename clears it. Switching language reloads the page.
+- Rejected: symbolic keys such as `home.title` (every string would move to a table, so the diff could not be reviewed); a server-side language setting (the login page could not use it); translating user-typed names.
+- Consequences: a new Chinese text without an English entry fails `npm run check`. Text built from pieces must use `{params}`. Backup format v3 carries `preset_key`, and older files still restore.

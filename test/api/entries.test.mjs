@@ -64,7 +64,7 @@ test('#5 the CPF entry cannot be edited or deleted on its own', async () => {
   const cpfId = (await call('GET', month)).body.entries.find((x) => x.linked_id === id).id;
   const put = await call('PUT', `/api/transactions/${cpfId}`, expense({ category_id: 13 }));
   assert.equal(put.status, 400);
-  assert.match(put.body.error, /CPF 自动记录/);
+  assert.match(put.body.error, /公积金自动记录/);
   assert.equal((await call('DELETE', `/api/transactions/${cpfId}`)).status, 400);
 });
 
@@ -189,6 +189,6 @@ test('archived account cannot take new entries but old ones stay editable', asyn
   const { call } = await createClient();
   const id = (await call('POST', '/api/transactions', expense())).body.entry.id;
   await call('POST', '/api/accounts/1/archive', { archived: true });
-  assert.match((await call('POST', '/api/transactions', expense())).body.error, /账户已归档/);
+  assert.match((await call('POST', '/api/transactions', expense())).body.error, /账户已停用/);
   assert.equal((await call('PUT', `/api/transactions/${id}`, expense({ amount: '13' }))).status, 200);
 });

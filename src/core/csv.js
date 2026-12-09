@@ -1,4 +1,5 @@
-// CSV for Excel: UTF-8 with BOM, CRLF, quoted fields. Pure.
+// CSV for Excel: UTF-8 with BOM, CRLF, quoted fields, in the requested language. Pure.
+import { translate } from '../../public/shared/i18n.js';
 
 const BOM = '﻿';
 export const CSV_HEADER = [
@@ -27,17 +28,19 @@ export function cell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-/** @param {(string | number)[][]} rows */
-export function toCsv(rows) {
-  return BOM + [CSV_HEADER, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+/** @param {(string | number)[][]} rows @param {'zh' | 'en'} [lang] */
+export function toCsv(rows, lang = 'zh') {
+  const header = CSV_HEADER.map((h) => translate(lang, h));
+  return BOM + [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 /**
- * One CSV row per entry. names maps ids to display names.
+ * One CSV row per entry. names maps ids to display names (already in the language).
  * @param {Record<string, any>} e
  * @param {{ category: (id: number | null) => { parent: string, child: string }, account: (id: number) => string, tags: (ids: number[]) => string, participants: (ids: number[]) => string }} names
+ * @param {'zh' | 'en'} [lang]
  */
-export function entryRow(e, names) {
+export function entryRow(e, names, lang = 'zh') {
   const { parent, child } = names.category(e.category_id);
   const account =
     e.kind === 'transfer'
@@ -46,7 +49,7 @@ export function entryRow(e, names) {
   const sign = e.kind === 'expense' ? -1 : 1;
   return [
     e.occurred_on,
-    KIND[/** @type {'expense' | 'income' | 'transfer'} */ (e.kind)],
+    translate(lang, KIND[/** @type {'expense' | 'income' | 'transfer'} */ (e.kind)]),
     parent,
     child,
     account,
@@ -55,6 +58,6 @@ export function entryRow(e, names) {
     e.kind === 'transfer' ? 0 : (sign * e.base_cents) / 100,
     names.tags(e.tag_ids ?? []),
     names.participants(e.participant_ids ?? []),
-    e.note ?? '',
+    e.linked_id ? translate(lang, e.note ?? '') : (e.note ?? ''), // the CPF twin's note is a built-in text
   ];
 }

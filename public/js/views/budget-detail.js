@@ -7,6 +7,7 @@ import { monthLabel } from '../ui/format.js';
 import { addMonths, monthRange, localToday } from '../../shared/period.js';
 import { rankedRows, fmt } from './report-parts.js';
 import { recordsPage } from './records.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('../ui/nav.js').Stack} Stack */
 /** @typedef {import('../ui/nav.js').Page} Page */
@@ -14,9 +15,9 @@ import { recordsPage } from './records.js';
 /** @typedef {{ month: string, days: 'all' | 'weekday' | 'weekend' }} View */
 
 const DAY_OPTIONS = [
-  { value: 'all', label: '全部' },
-  { value: 'weekday', label: '工作日' },
-  { value: 'weekend', label: '周末' },
+  { value: 'all', label: t('全部') },
+  { value: 'weekday', label: t('工作日') },
+  { value: 'weekend', label: t('周末') },
 ];
 
 /** Month switcher and day filter, shared by both levels. @param {View} view @param {Stack} stack */
@@ -26,9 +27,9 @@ function controls(view, stack) {
     h(
       'div',
       { class: 'month-switch' },
-      h('button', { type: 'button', 'aria-label': '上个月', onclick: step(-1) }, '‹'),
+      h('button', { type: 'button', 'aria-label': t('上个月'), onclick: step(-1) }, '‹'),
       h('span', null, monthLabel(view.month)),
-      h('button', { type: 'button', 'aria-label': '下个月', onclick: step(1) }, '›'),
+      h('button', { type: 'button', 'aria-label': t('下个月'), onclick: step(1) }, '›'),
     ),
     segmented(DAY_OPTIONS, view.days, (d) => ((view.days = /** @type {any} */ (d)), stack.refresh())).el,
   ];
@@ -54,7 +55,10 @@ const totalLine = (total, view) =>
   h(
     'p',
     { class: 'muted small breakdown-total' },
-    `${DAY_OPTIONS.find((o) => o.value === view.days)?.label}合计 ${fmt(total)}`,
+    t('{days}合计 {amount}', {
+      days: DAY_OPTIONS.find((o) => o.value === view.days)?.label ?? '',
+      amount: fmt(total),
+    }),
   );
 
 /**
@@ -66,7 +70,7 @@ export function budgetDetailPage(budget, onEdit) {
   const view = { month: localToday().slice(0, 7), days: 'all' };
   return {
     title: budget.name,
-    action: { label: '编辑', run: onEdit },
+    action: { label: t('编辑'), run: onEdit },
     async render(content, stack) {
       const data = await load(budget.id, view);
       const open = (/** @type {CatRow} */ row) =>
@@ -78,7 +82,7 @@ export function budgetDetailPage(budget, onEdit) {
         totalLine(data.total_cents, view),
         data.categories.length
           ? h('div', { class: 'group' }, ...rankedRows(data.categories, open))
-          : h('p', { class: 'empty muted' }, '这段时间没有支出'),
+          : h('p', { class: 'empty muted' }, t('这段时间没有支出')),
       );
     },
   };
@@ -87,11 +91,11 @@ export function budgetDetailPage(budget, onEdit) {
 /** Sub-categories of one parent, same month and day filter. @param {number} budgetId @param {number} parentId @param {View} view @returns {Page} */
 function childPage(budgetId, parentId, view) {
   return {
-    title: byId(store.categories, parentId)?.name ?? '子分类',
+    title: byId(store.categories, parentId)?.name ?? t('子分类'),
     async render(content, stack) {
       const data = await load(budgetId, view);
       const kids = data.categories.find((c) => c.id === parentId)?.children ?? [];
-      const total = kids.reduce((t, k) => t + k.cents, 0);
+      const total = kids.reduce((sum, k) => sum + k.cents, 0);
       // percentages within this parent, not within the budget
       const rows = kids.map((k) => ({
         ...k,
@@ -102,8 +106,8 @@ function childPage(budgetId, parentId, view) {
         totalLine(total, view),
         rows.length
           ? h('div', { class: 'group' }, ...rankedRows(rows, (r) => openEntries(r.id, view, stack)))
-          : h('p', { class: 'empty muted' }, '这段时间没有支出'),
-        h('p', { class: 'group-footer' }, '和上级同名的一行是直接记在上级分类、没选子分类的支出。'),
+          : h('p', { class: 'empty muted' }, t('这段时间没有支出')),
+        h('p', { class: 'group-footer' }, t('和上级同名的一行是直接记在上级分类、没选子分类的支出。')),
       );
     },
   };

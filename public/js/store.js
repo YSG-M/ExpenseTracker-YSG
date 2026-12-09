@@ -1,11 +1,13 @@
 // Session cache of the lists every screen needs. Views call refresh() after a change.
 import { call } from './api.js';
+import { lang } from './i18n.js';
+import { displayName } from '../shared/presets.js';
 
 /**
- * @typedef {{ id: number, kind: 'expense' | 'income', parent_id: number | null, name: string, icon: string, color: string, sort: number, archived: boolean, used?: boolean }} Category
- * @typedef {{ id: number, name: string, type: string, currency: string, opening_cents: number, icon: string, color: string, sort: number, archived: boolean, used?: boolean }} Account
+ * @typedef {{ id: number, kind: 'expense' | 'income', parent_id: number | null, name: string, icon: string, color: string, sort: number, archived: boolean, used?: boolean, preset_key?: string | null, stored_name?: string }} Category
+ * @typedef {{ id: number, name: string, type: string, currency: string, opening_cents: number, icon: string, color: string, sort: number, archived: boolean, used?: boolean, preset_key?: string | null, stored_name?: string }} Account
  * @typedef {{ id: number, name: string, color: string, archived: boolean, used?: boolean }} Tag
- * @typedef {{ id: number, name: string, icon: string, color: string, sort: number, archived: boolean, used?: boolean }} Participant
+ * @typedef {{ id: number, name: string, icon: string, color: string, sort: number, archived: boolean, used?: boolean, preset_key?: string | null, stored_name?: string }} Participant
  * @typedef {{ base_currency: string, cpf_rate: number, salary_category_id: number, cpf_category_id: number }} Settings
  */
 
@@ -34,10 +36,27 @@ export async function refresh(...parts) {
         store.settings = data.settings;
         store.baseLocked = data.base_locked;
       } else {
-        store[part] = data[part];
+        store[part] = part === 'tags' ? data[part] : data[part].map(localize);
       }
     }),
   );
+}
+
+/**
+ * Built-in rows show their name in the chosen language; stored_name keeps what the database has.
+ * @template {{ name: string, preset_key?: string | null }} T @param {T} row
+ */
+function localize(row) {
+  return { ...row, stored_name: row.name, name: displayName(row, lang()) };
+}
+
+/**
+ * The name an editor sends: the stored one when the user left the shown name as it was, so saving
+ * a built-in row in the other language does not rename it.
+ * @param {{ name: string, stored_name?: string } | null} item @param {string} typed
+ */
+export function nameToSave(item, typed) {
+  return item && typed.trim() === item.name ? (item.stored_name ?? typed) : typed;
 }
 
 /** Top-level categories of a kind with their children, in display order. @param {'expense' | 'income'} kind */

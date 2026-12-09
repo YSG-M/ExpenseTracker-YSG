@@ -8,6 +8,7 @@ import { centsToInput } from '../ui/format.js';
 import { convertCents } from '../../shared/money.js';
 import { accountSelect } from './entry-parts.js';
 import { toBase } from './entry-rate.js';
+import { t } from '../i18n.js';
 
 /** @typedef {{ account_id: number | null, to_account_id: number | null, to_participant_id: number | null, to_amount: string, amount: string, occurred_on: string }} TransferState */
 
@@ -20,7 +21,10 @@ function targetOptions(/** @type {TransferState} */ state) {
   const accounts = store.accounts.filter((a) => !a.archived || a.id === state.to_account_id);
   return [
     ...people.map((p) => ({ value: `p:${p.id}`, label: `${p.icon} ${p.name}`.trim() })),
-    ...accounts.map((a) => ({ value: `a:${a.id}`, label: `我的账户 · ${a.name} (${a.currency})` })),
+    ...accounts.map((a) => ({
+      value: `a:${a.id}`,
+      label: t('我的账户 · {name} ({currency})', { name: a.name, currency: a.currency }),
+    })),
   ];
 }
 
@@ -41,13 +45,13 @@ const parseTarget = (value) => ({ kind: value.startsWith('p:') ? 'p' : 'a', id: 
 export function transferFields(state, currency, refresh) {
   const from = accountSelect('转出', state.account_id);
   const options = targetOptions(state);
-  const to = selectField('转给', options, initialTarget(state, options));
-  const received = textField('到账金额', state.to_amount, { inputmode: 'decimal' });
+  const to = selectField(t('转给'), options, initialTarget(state, options));
+  const received = textField(t('到账金额'), state.to_amount, { inputmode: 'decimal' });
   /** Between my accounts the currency is the from-account's; to a person it may be any. */
   const sync = async (/** @type {boolean} */ fromChanged) => {
     const a = byId(store.accounts, Number(from.value()));
-    const t = parseTarget(to.value());
-    const b = t.kind === 'a' ? byId(store.accounts, t.id) : undefined;
+    const target = parseTarget(to.value());
+    const b = target.kind === 'a' ? byId(store.accounts, target.id) : undefined;
     if (a && (b || fromChanged)) currency.select.value = a.currency;
     received.el.hidden = !a || !b || a.currency === b.currency;
     if (!received.el.hidden && a && b && !received.value())
@@ -60,13 +64,13 @@ export function transferFields(state, currency, refresh) {
   return {
     el: options.length
       ? group('', [from.el, to.el, received.el])
-      : group('', [from.el, textField('转给', '先在 设置 › 参与者 里加人').el]),
+      : group('', [from.el, textField(t('转给'), t('先在 设置 › 参与者 里加人')).el]),
     read: () => {
-      const t = parseTarget(to.value());
-      if (t.kind === 'p') return { account_id: Number(from.value()), to_participant_id: t.id };
+      const target = parseTarget(to.value());
+      if (target.kind === 'p') return { account_id: Number(from.value()), to_participant_id: target.id };
       return {
         account_id: Number(from.value()),
-        to_account_id: t.id,
+        to_account_id: target.id,
         to_amount: received.el.hidden ? undefined : received.value(),
       };
     },

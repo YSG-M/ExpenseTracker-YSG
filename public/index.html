@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="记账" />
+    <meta name="apple-mobile-web-app-title" content="Ledger 记账" />
     <meta name="theme-color" content="#F2F7F9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -18,15 +18,22 @@
     <title>记账</title>
   </head>
   <body>
+    <main id="lang-pick" class="login lang-pick" hidden>
+      <h1 class="large-title">记账 · Ledger</h1>
+      <p class="muted">选择语言 · Choose your language</p>
+      <button type="button" class="btn-primary" data-lang="zh">中文</button>
+      <button type="button" class="btn-primary" data-lang="en">English</button>
+    </main>
+
     <main id="login" class="login" hidden>
-      <h1 class="large-title">记账</h1>
+      <h1 id="login-title" class="large-title">记账</h1>
       <form id="login-form" class="group">
         <label class="row">
-          <span class="sr-only">密码</span>
+          <span id="password-label" class="sr-only">密码</span>
           <input id="password" type="password" autocomplete="current-password" placeholder="密码" required />
         </label>
       </form>
-      <button form="login-form" class="btn-primary" type="submit">登录</button>
+      <button id="login-submit" form="login-form" class="btn-primary" type="submit">登录</button>
       <p id="login-error" class="error-text" role="alert"></p>
     </main>
 

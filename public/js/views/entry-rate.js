@@ -3,6 +3,7 @@ import { call } from '../api.js';
 import { store } from '../store.js';
 import { h } from '../ui/dom.js';
 import { convertCents, formatCents, parseAmount } from '../../shared/money.js';
+import { t } from '../i18n.js';
 
 /** @type {Map<string, number | null>} key currency|date → base per unit */
 const cache = new Map();
@@ -25,7 +26,7 @@ export function clearRates() {
 export function rateLine() {
   const base = store.settings.base_currency;
   const input = /** @type {HTMLInputElement} */ (
-    h('input', { inputmode: 'decimal', placeholder: '汇率', class: 'rate-input' })
+    h('input', { inputmode: 'decimal', placeholder: t('汇率'), class: 'rate-input' })
   );
   const el = h('div', { class: 'rate-line muted small' });
   let missing = '';
@@ -44,7 +45,9 @@ export function rateLine() {
   /** @param {string} currency */
   function showMissing(currency) {
     missing = currency;
-    el.replaceChildren(h('label', { class: 'rate-missing' }, `缺少汇率：1 ${currency} =`, input, base));
+    el.replaceChildren(
+      h('label', { class: 'rate-missing' }, t('缺少汇率：1 {currency} =', { currency }), input, base),
+    );
   }
 
   return {

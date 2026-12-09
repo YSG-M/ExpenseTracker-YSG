@@ -18,14 +18,15 @@ import {
 } from './entry-parts.js';
 import { rateLine, clearRates } from './entry-rate.js';
 import { transferFields } from './entry-transfer.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('./entry-row.js').Entry} Entry */
 /** @typedef {{ entry?: Entry, preset?: Partial<Entry>, onChange: () => void }} SheetOptions */
 
 const KINDS = [
-  { value: 'expense', label: '支出' },
-  { value: 'income', label: '收入' },
-  { value: 'transfer', label: '转账' },
+  { value: 'expense', label: t('支出') },
+  { value: 'income', label: t('收入') },
+  { value: 'transfer', label: t('转账') },
 ];
 
 /** The person an edited transfer went to. @param {Entry | undefined} entry @returns {number | null} */
@@ -67,8 +68,14 @@ function editedValues(entry) {
 export function openEntrySheet(opts) {
   if (!opts.entry?.linked_id) return openEditor(opts);
   openSheet({
-    title: 'CPF（自动）',
-    body: [h('p', { class: 'group-footer' }, '这是工资自动生成的 CPF 记录。改或删工资那笔，它会跟着变。')],
+    title: t('公积金（自动）'),
+    body: [
+      h(
+        'p',
+        { class: 'group-footer' },
+        t('这是工资自动生成的公积金（CPF）记录。改或删工资那笔，它会跟着变。'),
+      ),
+    ],
   });
 }
 
@@ -78,12 +85,12 @@ function openEditor(opts) {
   const display = h('div', { class: 'amount-display' });
   const rate = rateLine();
   const currency = selectField(
-    '币种',
+    t('币种'),
     Object.keys(CURRENCIES).map((c) => ({ value: c, label: c })),
     state.currency,
   );
-  const date = textField('日期', state.occurred_on, { type: 'date' });
-  const note = textField('备注', state.note, { maxlength: 200 });
+  const date = textField(t('日期'), state.occurred_on, { type: 'date' });
+  const note = textField(t('备注'), state.note, { maxlength: 200 });
   const kindArea = h('div');
   /** @type {{ el: Node[], read: () => Record<string, unknown> }} */
   let kindFields = { el: [], read: () => ({}) };
@@ -92,7 +99,7 @@ function openEditor(opts) {
     display.textContent = state.amount || '0';
     rate.update(currency.value(), date.value(), state.amount).catch(() => {});
   };
-  const pad = numpad(state.amount, (t) => ((state.amount = t), refresh()));
+  const pad = numpad(state.amount, (typed) => ((state.amount = typed), refresh()));
   const drawKind = () => {
     kindFields =
       state.kind === 'transfer'
@@ -117,8 +124,8 @@ function openEditor(opts) {
   });
 
   const close = openSheet({
-    title: opts.entry ? '编辑' : '记一笔',
-    saveLabel: '保存',
+    title: opts.entry ? t('编辑') : t('记一笔'),
+    saveLabel: t('保存'),
     body: [
       kind.el,
       h('div', { class: 'amount-box' }, display, currency.select),
@@ -149,12 +156,12 @@ async function save(opts, body, rate) {
       to_participant_id: body.to_participant_id,
     };
     toast(
-      res.cpf_added ? '已保存，并自动记了 CPF' : '已保存',
+      res.cpf_added ? t('已保存，并自动记了公积金') : t('已保存'),
       opts.entry
         ? {}
         : {
             action: {
-              label: '再记一笔',
+              label: t('再记一笔'),
               run: () => openEntrySheet({ preset: again, onChange: opts.onChange }),
             },
             ms: 5000,
@@ -191,7 +198,7 @@ function categoryFields(
       picker.el,
       ...group('', [account.el]),
       tags.el,
-      h('h3', { class: 'group-header' }, '参与者'),
+      h('h3', { class: 'group-header' }, t('参与者')),
       people.el,
     ],
     read: () => (
@@ -224,12 +231,12 @@ function deleteButton(
         toast('已删除', {
           ms: 5000,
           action: {
-            label: '撤销',
+            label: t('撤销'),
             run: () => call('POST', `/api/transactions/${entry.id}/restore`).then(onChange),
           },
         });
       },
     },
-    '删除',
+    t('删除'),
   );
 }

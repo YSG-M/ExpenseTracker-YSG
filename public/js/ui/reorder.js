@@ -1,5 +1,6 @@
 // "调整顺序" mode for a list: ↑ / ↓ buttons per row, saved as the new id order.
 import { h } from './dom.js';
+import { t } from '../i18n.js';
 
 /**
  * Up/down buttons for row `index` of `ids`. onSave receives the new order.
@@ -15,10 +16,10 @@ export function moveButtons(ids, index, onSave) {
   return h(
     'span',
     { class: 'move' },
-    h('button', { type: 'button', 'aria-label': '上移', disabled: index === 0, onclick: move(-1) }, '↑'),
+    h('button', { type: 'button', 'aria-label': t('上移'), disabled: index === 0, onclick: move(-1) }, '↑'),
     h(
       'button',
-      { type: 'button', 'aria-label': '下移', disabled: index === ids.length - 1, onclick: move(1) },
+      { type: 'button', 'aria-label': t('下移'), disabled: index === ids.length - 1, onclick: move(1) },
       '↓',
     ),
   );

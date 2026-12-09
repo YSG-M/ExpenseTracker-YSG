@@ -4,6 +4,7 @@ import { store, categoryTree, refresh } from '../store.js';
 import { h, errorText } from '../ui/dom.js';
 import { selectField } from '../ui/fields.js';
 import { toast } from '../ui/toast.js';
+import { t } from '../i18n.js';
 
 /**
  * Grid of top-level categories (recently used first) and, under it, the chosen parent's children.
@@ -72,17 +73,17 @@ export function categoryPicker(kind, selected, recentIds) {
 
 /** "＋ 子分类" chip that turns into a name field + 添加. @param {(name: string) => Promise<void>} onAdd */
 function addChildChip(onAdd) {
-  const chip = h('button', { type: 'button', class: 'chip-btn chip-add' }, '＋ 子分类');
+  const chip = h('button', { type: 'button', class: 'chip-btn chip-add' }, t('＋ 子分类'));
   chip.addEventListener('click', () => {
     const input = /** @type {HTMLInputElement} */ (
       h('input', {
         class: 'chip-input',
         maxlength: 20,
-        placeholder: '子分类名称',
-        'aria-label': '子分类名称',
+        placeholder: t('子分类名称'),
+        'aria-label': t('子分类名称'),
       })
     );
-    const add = h('button', { type: 'button', class: 'chip-btn' }, '添加');
+    const add = h('button', { type: 'button', class: 'chip-btn' }, t('添加'));
     const submit = () => {
       const name = input.value.trim();
       if (name) onAdd(name).catch((e) => toast(errorText(e)));
@@ -125,7 +126,7 @@ function chipPicker(items, selected, label, empty) {
 
 /** @param {number[]} selected */
 export const tagPicker = (selected) =>
-  chipPicker(store.tags, selected, (t) => `#${t.name}`, '还没有标签，可以在 设置 › 标签 里加。');
+  chipPicker(store.tags, selected, (tag) => `#${tag.name}`, t('还没有标签，可以在 设置 › 标签 里加。'));
 
 /** @param {number[]} selected */
 export const participantPicker = (selected) =>
@@ -133,7 +134,7 @@ export const participantPicker = (selected) =>
     store.participants,
     selected,
     (p) => `${p.icon} ${p.name}`.trim(),
-    '还没有参与者，可以在 设置 › 参与者 里加。',
+    t('还没有参与者，可以在 设置 › 参与者 里加。'),
   );
 
 /** New entries start with the first active participant (initially "我"). */

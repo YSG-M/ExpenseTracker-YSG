@@ -1,5 +1,6 @@
 // Number pad for amounts: digits, one decimal point, at most 2 decimals and 10 integer digits.
 import { h } from './dom.js';
+import { t } from '../i18n.js';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
@@ -39,7 +40,7 @@ export function numpad(initial, onChange) {
         'button',
         {
           type: 'button',
-          'aria-label': key === '⌫' ? '删除' : key,
+          'aria-label': key === '⌫' ? t('删除') : key,
           onclick: () => press(key),
         },
         key,
@@ -68,8 +69,8 @@ export function numpad(initial, onChange) {
       return () => document.removeEventListener('keydown', onKey);
     },
     value: () => text,
-    /** @param {string} t */ set: (t) => {
-      text = t;
+    /** @param {string} next */ set: (next) => {
+      text = next;
       onChange(text);
     },
   };

@@ -115,7 +115,7 @@ test('P7 backup v2 keeps participants; a version-1 backup still restores', async
   const { wife } = await twoPeople(a.call);
   await a.call('POST', '/api/transactions', entry({ participant_ids: [wife] }));
   const file = (await a.call('GET', '/api/backup')).body;
-  assert.equal(file.version, 2);
+  assert.equal(file.version, 3);
   const b = await createClient();
   assert.equal((await b.call('POST', '/api/backup/restore', file)).status, 200);
   const list = (await b.call('GET', '/api/transactions?from=2026-12-01&to=2026-12-31')).body.entries;

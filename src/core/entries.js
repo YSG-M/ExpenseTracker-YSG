@@ -98,8 +98,8 @@ function checkTransfer(e, from, to) {
 
 /** @param {{ id: number, archived: boolean } | null} row @param {number | undefined} beforeId @param {string} label */
 function checkUsable(row, beforeId, label) {
-  if (!row) throw new v.ValidationError(`${label}不存在`);
-  if (row.archived && row.id !== beforeId) throw new v.ValidationError(`${label}已归档`);
+  if (!row) throw new v.ValidationError('{label}不存在', { label });
+  if (row.archived && row.id !== beforeId) throw new v.ValidationError('{label}已停用', { label });
 }
 
 /**

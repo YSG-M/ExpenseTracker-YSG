@@ -26,8 +26,8 @@ export async function createClient() {
   );
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   /** @returns {Promise<{ status: number, body: any }>} */
-  async function call(method, path, body) {
-    const headers = { cookie, origin: BASE };
+  async function call(method, path, body, extra = {}) {
+    const headers = { cookie, origin: BASE, ...extra };
     const init = { method, headers };
     if (method !== 'GET') {
       headers['content-type'] = 'application/json';
@@ -36,7 +36,10 @@ export async function createClient() {
     const res = await worker.fetch(new Request(BASE + path, init), env);
     return { status: res.status, body: await res.json() };
   }
-  return { env, db: env.DB, call };
+  /** The raw Response, for downloads. */
+  const raw = (path, extra = {}) =>
+    worker.fetch(new Request(BASE + path, { headers: { cookie, origin: BASE, ...extra } }), env);
+  return { env, db: env.DB, call, raw };
 }
 
 /** Inserts an entry directly (entries API comes in S2). */

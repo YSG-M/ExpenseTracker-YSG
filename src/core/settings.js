@@ -39,17 +39,17 @@ export function cleanSettingsChange(input, { current, hasEntries, categoryKind }
   if (input.cpf_rate_percent !== undefined) {
     const pct = Number(input.cpf_rate_percent);
     if (!Number.isFinite(pct) || pct < 0 || pct > MAX_CPF_RATE * 100 || Math.round(pct * 100) !== pct * 100) {
-      throw new v.ValidationError('CPF 比例要在 0–50% 之间，最多两位小数');
+      throw new v.ValidationError('公积金比例要在 0–50% 之间，最多两位小数');
     }
     out.cpf_rate = String(pct / 100);
   }
   for (const [key, kind, label] of [
     ['salary_category_id', 'income', '工资分类'],
-    ['cpf_category_id', 'expense', 'CPF 分类'],
+    ['cpf_category_id', 'expense', '公积金分类'],
   ]) {
     if (input[key] === undefined) continue;
     const id = v.id(input[key], label);
-    if (categoryKind(id) !== kind) throw new v.ValidationError(`${label}不对`);
+    if (categoryKind(id) !== kind) throw new v.ValidationError('{label}不对', { label });
     out[key] = String(id);
   }
   return out;

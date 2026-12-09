@@ -1,5 +1,7 @@
 // HTTP helpers shared by the entry point and handlers.
 
+import { translate } from '../public/shared/i18n.js';
+
 /**
  * What every handler receives.
  * @typedef {object} Ctx
@@ -11,13 +13,21 @@
  * @typedef {(ctx: Ctx) => Promise<Response>} Handler
  */
 
-/** Error a handler throws to answer with a status and a user-facing (Chinese) message. */
+/**
+ * Error a handler throws to answer with a status and a user-facing message. The message is a
+ * Chinese key with {params}, translated into the request's language when the response is built.
+ */
 export class HttpError extends Error {
-  /** @param {number} status @param {string} message @param {Record<string, unknown>} [data] extra JSON fields */
-  constructor(status, message, data = {}) {
-    super(message);
+  /**
+   * @param {number} status @param {string} message @param {Record<string, unknown>} [data] extra JSON fields
+   * @param {import('../public/shared/i18n.js').Params} [params]
+   */
+  constructor(status, message, data = {}, params = undefined) {
+    super(translate('zh', message, params));
+    this.key = message;
     this.status = status;
     this.data = data;
+    this.params = params;
   }
 }
 
@@ -57,13 +67,13 @@ export async function readJson(request, maxBytes = MAX_BODY_BYTES) {
  * @returns {T}
  */
 export function found(row, label) {
-  if (!row) throw new HttpError(404, `找不到这个${label}`);
+  if (!row) throw new HttpError(404, '找不到这个{label}', {}, { label });
   return row;
 }
 
 /** Response for deleteIfUnused: 404 unknown, 409 used, else ok. @param {'missing' | 'used' | 'deleted'} outcome @param {string} label */
 export function deleted(outcome, label) {
-  if (outcome === 'missing') throw new HttpError(404, `找不到这个${label}`);
+  if (outcome === 'missing') throw new HttpError(404, '找不到这个{label}', {}, { label });
   if (outcome === 'used') throw new HttpError(409, '已经有账用了它，只能停用');
   return json({ ok: true });
 }

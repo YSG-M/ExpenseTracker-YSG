@@ -9,6 +9,7 @@ import { formatCents } from '../../shared/money.js';
 import { addMonths, monthRange, localToday } from '../../shared/period.js';
 import { entryRow } from './entry-row.js';
 import { openEntrySheet } from './entry-sheet.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('./entry-row.js').Entry} Entry */
 /** @typedef {{ category?: string, tag?: string, participant?: string, account?: string, kind?: string, min?: string, max?: string }} Filters */
@@ -21,8 +22,8 @@ export function recordsPage(preset = {}) {
     filters: /** @type {Filters} */ ({ ...preset.filters }),
   };
   return {
-    title: preset.title ?? '明细',
-    action: { label: '＋', aria: '记一笔', run: (stack) => openEntrySheet({ onChange: stack.refresh }) },
+    title: preset.title ?? t('明细'),
+    action: { label: '＋', aria: t('记一笔'), run: (stack) => openEntrySheet({ onChange: stack.refresh }) },
     async render(content, stack) {
       const { from, to } = preset.range ?? monthRange(view.month);
       const params = new URLSearchParams({
@@ -38,7 +39,7 @@ export function recordsPage(preset = {}) {
         summary(data.totals),
         ...dayGroups(data.entries, (e) => openEntrySheet({ entry: e, onChange: stack.refresh })),
         ...(data.truncated
-          ? [h('p', { class: 'group-footer' }, '只显示了前 2000 条，请用筛选缩小范围。')]
+          ? [h('p', { class: 'group-footer' }, t('只显示了前 2000 条，请用筛选缩小范围。'))]
           : []),
       );
     },
@@ -54,9 +55,9 @@ function monthSwitcher(view, stack) {
   return h(
     'div',
     { class: 'month-switch' },
-    h('button', { type: 'button', 'aria-label': '上个月', onclick: go(-1) }, '‹'),
+    h('button', { type: 'button', 'aria-label': t('上个月'), onclick: go(-1) }, '‹'),
     h('span', null, monthLabel(view.month)),
-    h('button', { type: 'button', 'aria-label': '下个月', onclick: go(1) }, '›'),
+    h('button', { type: 'button', 'aria-label': t('下个月'), onclick: go(1) }, '›'),
   );
 }
 
@@ -66,7 +67,7 @@ function searchBar(view, stack) {
     h('input', {
       type: 'search',
       value: view.q,
-      placeholder: '搜索备注',
+      placeholder: t('搜索备注'),
       maxlength: 15,
       enterkeyhint: 'search',
     })
@@ -80,7 +81,7 @@ function searchBar(view, stack) {
     h(
       'button',
       { type: 'button', class: 'filter-btn', onclick: () => openFilters(view, stack) },
-      count ? `筛选 (${count})` : '筛选',
+      count ? t('筛选 ({count})', { count }) : t('筛选'),
     ),
   );
 }
@@ -100,15 +101,15 @@ function summary(totals) {
   return h(
     'div',
     { class: 'summary group' },
-    cell('支出', out, 'expense'),
-    cell('收入', inc, 'income'),
-    cell('结余', inc - out, ''),
+    cell(t('支出'), out, 'expense'),
+    cell(t('收入'), inc, 'income'),
+    cell(t('结余'), inc - out, ''),
   );
 }
 
 /** @param {Entry[]} entries @param {(e: Entry) => void} onOpen */
 export function dayGroups(entries, onOpen) {
-  if (!entries.length) return [h('p', { class: 'empty muted' }, '这段时间没有记录')];
+  if (!entries.length) return [h('p', { class: 'empty muted' }, t('这段时间没有记录'))];
   /** @type {Map<string, Entry[]>} */
   const days = new Map();
   for (const e of entries) days.set(e.occurred_on, [...(days.get(e.occurred_on) ?? []), e]);
@@ -117,8 +118,8 @@ export function dayGroups(entries, onOpen) {
     const sum = (/** @type {string} */ k) =>
       list.filter((e) => e.kind === k).reduce((s, e) => s + e.base_cents, 0);
     const totals = [
-      sum('expense') && `支出 ${formatCents(sum('expense'), base)}`,
-      sum('income') && `收入 ${formatCents(sum('income'), base)}`,
+      sum('expense') && t('支出 {amount}', { amount: formatCents(sum('expense'), base) }),
+      sum('income') && t('收入 {amount}', { amount: formatCents(sum('income'), base) }),
     ]
       .filter(Boolean)
       .join('  ');
@@ -133,27 +134,31 @@ export function dayGroups(entries, onOpen) {
 function openFilters(view, stack) {
   const f = view.filters;
   const opt = (/** @type {{ id: number, name: string, icon?: string }[]} */ list) => [
-    { value: '', label: '全部' },
+    { value: '', label: t('全部') },
     ...list.map((x) => ({ value: String(x.id), label: `${x.icon ?? ''} ${x.name}`.trim() })),
   ];
-  const category = selectField('分类', opt(store.categories.filter((c) => !c.archived)), f.category ?? '');
-  const tag = selectField('标签', opt(store.tags), f.tag ?? '');
-  const participant = selectField('参与者', opt(store.participants), f.participant ?? '');
-  const account = selectField('账户', opt(store.accounts), f.account ?? '');
+  const category = selectField(t('分类'), opt(store.categories.filter((c) => !c.archived)), f.category ?? '');
+  const tag = selectField(t('标签'), opt(store.tags), f.tag ?? '');
+  const participant = selectField(t('参与者'), opt(store.participants), f.participant ?? '');
+  const account = selectField(t('账户'), opt(store.accounts), f.account ?? '');
   const kind = selectField(
-    '类型',
+    t('类型'),
     [
-      { value: '', label: '全部' },
-      { value: 'expense', label: '支出' },
-      { value: 'income', label: '收入' },
-      { value: 'transfer', label: '转账' },
+      { value: '', label: t('全部') },
+      { value: 'expense', label: t('支出') },
+      { value: 'income', label: t('收入') },
+      { value: 'transfer', label: t('转账') },
     ],
     f.kind ?? '',
   );
-  const min = textField(`最小金额 (${store.settings.base_currency})`, f.min ?? '', { inputmode: 'decimal' });
-  const max = textField(`最大金额 (${store.settings.base_currency})`, f.max ?? '', { inputmode: 'decimal' });
+  const min = textField(t('最小金额 ({currency})', { currency: store.settings.base_currency }), f.min ?? '', {
+    inputmode: 'decimal',
+  });
+  const max = textField(t('最大金额 ({currency})', { currency: store.settings.base_currency }), f.max ?? '', {
+    inputmode: 'decimal',
+  });
   const close = openSheet({
-    title: '筛选',
+    title: t('筛选'),
     body: [
       ...group('', [category.el, tag.el, participant.el, account.el, kind.el, min.el, max.el]),
       h(
@@ -163,7 +168,7 @@ function openFilters(view, stack) {
           class: 'row row-button',
           onclick: () => ((view.filters = {}), close(), stack.refresh()),
         },
-        '清除筛选',
+        t('清除筛选'),
       ),
     ],
     async onSave() {

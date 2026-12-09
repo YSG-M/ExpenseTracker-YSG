@@ -52,7 +52,7 @@ test('checkParent allows two levels only, same kind, not self', () => {
 });
 
 test('salary and CPF categories cannot be archived or merged away', () => {
-  assert.throws(() => checkArchive(cat({ id: 13 }), prot, 0), /不能归档/);
+  assert.throws(() => checkArchive(cat({ id: 13 }), prot, 0), /不能停用/);
   assert.throws(() => checkArchive(cat({ id: 3 }), prot, 1), /子分类/);
   assert.throws(
     () => checkMerge(cat({ id: 14, kind: 'income' }), cat({ id: 15, kind: 'income' }), prot, 0),

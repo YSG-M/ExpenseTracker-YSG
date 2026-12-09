@@ -17,6 +17,7 @@ import {
 } from './report-parts.js';
 import { budgetCards } from './budget-cards.js';
 import { budgetsPage } from './settings-budgets.js';
+import { t } from '../i18n.js';
 
 /** @typedef {import('../ui/nav.js').Stack} Stack */
 
@@ -33,16 +34,20 @@ const view = {
 function range() {
   if (view.mode === 'month') return { ...monthRange(view.month), label: monthLabel(view.month) };
   if (view.mode === 'year')
-    return { from: `${view.year}-01-01`, to: `${view.year}-12-31`, label: `${view.year}年` };
-  return { from: view.from, to: view.to, label: `${view.from} 至 ${view.to}` };
+    return {
+      from: `${view.year}-01-01`,
+      to: `${view.year}-12-31`,
+      label: t('{year}年', { year: view.year }),
+    };
+  return { from: view.from, to: view.to, label: t('{from} 至 {to}', { from: view.from, to: view.to }) };
 }
 
 /** @param {Stack} stack */
 function periodPicker(stack) {
   const modes = [
-    { value: 'month', label: '月' },
-    { value: 'year', label: '年' },
-    { value: 'custom', label: '自定义' },
+    { value: 'month', label: t('月') },
+    { value: 'year', label: t('年') },
+    { value: 'custom', label: t('自定义') },
   ];
   const tabs = segmented(modes, view.mode, (m) => ((view.mode = /** @type {any} */ (m)), stack.refresh()));
   if (view.mode === 'custom') {
@@ -53,7 +58,7 @@ function periodPicker(stack) {
       input.addEventListener('change', () => input.value && ((view[key] = input.value), stack.refresh()));
       return input;
     };
-    return [tabs.el, h('div', { class: 'custom-range' }, date('from'), h('span', null, '至'), date('to'))];
+    return [tabs.el, h('div', { class: 'custom-range' }, date('from'), h('span', null, t('至')), date('to'))];
   }
   const step = (/** @type {number} */ d) => () => {
     if (view.mode === 'month') view.month = addMonths(view.month, d);
@@ -65,16 +70,16 @@ function periodPicker(stack) {
     h(
       'div',
       { class: 'month-switch' },
-      h('button', { type: 'button', 'aria-label': '上一个', onclick: step(-1) }, '‹'),
+      h('button', { type: 'button', 'aria-label': t('上一个'), onclick: step(-1) }, '‹'),
       h('span', null, range().label),
-      h('button', { type: 'button', 'aria-label': '下一个', onclick: step(1) }, '›'),
+      h('button', { type: 'button', 'aria-label': t('下一个'), onclick: step(1) }, '›'),
     ),
   ];
 }
 
 /** @type {import('../ui/nav.js').Page} */
 export const reportsPage = {
-  title: '报表',
+  title: t('报表'),
   async render(content, stack) {
     const r = range();
     const endMonth = r.to.slice(0, 7);
@@ -91,7 +96,7 @@ export const reportsPage = {
       ...participantSection(data.participants, r, stack),
       ...transferSection(data.transfers_to, r, stack),
       ...accountSection(data.accounts, r, stack),
-      h('h3', { class: 'group-header' }, `近 12 个月（到 ${monthLabel(endMonth)}）`),
+      h('h3', { class: 'group-header' }, t('近 12 个月（到 {month}）', { month: monthLabel(endMonth) })),
       h('div', { class: 'group chart-box' }, trendChart(trend.months, fmt)),
       ...budgets,
       ...topSection(data.top, stack),

@@ -1,18 +1,19 @@
 // Icon row for edit sheets: a text field for any emoji, plus a grid of common ones to tap.
 import { h } from './dom.js';
 import { textField, segmented } from './fields.js';
+import { t } from '../i18n.js';
 
 const SETS = [
-  { value: 'food', label: '吃喝', icons: '🍜 🍚 🍱 🥐 🍔 🍕 🍣 🥗 ☕ 🧋 🍺 🍷 🍰 🍎 🛒 🥛' },
-  { value: 'home', label: '生活', icons: '🏠 🔑 💡 💧 📱 💻 🧴 🧻 👕 👟 💊 🏥 💇 🐶 🎁 🧺' },
-  { value: 'go', label: '出行', icons: '🚕 🚇 🚌 🚗 ⛽ 🅿️ ✈️ 🚄 🏨 🧳 🚲 🛵 🗺️ 🎫 🚢 ⛱️' },
-  { value: 'people', label: '人物', icons: '🙂 👩 👨 👧 👦 👶 👴 👵 🧑 👫 👪 💑 🐱 🤝 😎 🥳' },
-  { value: 'more', label: '其他', icons: '💰 💼 💳 🏦 💵 📈 🎮 🎬 📚 🎓 🏋️ 🎵 ⭐ 📦 ❤️ 🛡️' },
+  { value: 'food', label: t('吃喝'), icons: '🍜 🍚 🍱 🥐 🍔 🍕 🍣 🥗 ☕ 🧋 🍺 🍷 🍰 🍎 🛒 🥛' },
+  { value: 'home', label: t('生活'), icons: '🏠 🔑 💡 💧 📱 💻 🧴 🧻 👕 👟 💊 🏥 💇 🐶 🎁 🧺' },
+  { value: 'go', label: t('出行'), icons: '🚕 🚇 🚌 🚗 ⛽ 🅿️ ✈️ 🚄 🏨 🧳 🚲 🛵 🗺️ 🎫 🚢 ⛱️' },
+  { value: 'people', label: t('人物'), icons: '🙂 👩 👨 👧 👦 👶 👴 👵 🧑 👫 👪 💑 🐱 🤝 😎 🥳' },
+  { value: 'more', label: t('其他'), icons: '💰 💼 💳 🏦 💵 📈 🎮 🎬 📚 🎓 🏋️ 🎵 ⭐ 📦 ❤️ 🛡️' },
 ];
 
 /** @param {string} value @param {string} placeholder */
 export function iconField(value, placeholder) {
-  const field = textField('图标', value, { maxlength: 16, placeholder });
+  const field = textField(t('图标'), value, { maxlength: 16, placeholder });
   const grid = h('div', { class: 'icon-grid' });
   const mark = () =>
     grid

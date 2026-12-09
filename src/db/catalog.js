@@ -66,9 +66,15 @@ export async function updateRow(
   /** @type {Record<string, unknown>} */ values,
 ) {
   const sets = Object.keys(values).map((c) => `${c} = ?`);
+  const binds = Object.values(values);
+  if (table !== 'tags' && 'name' in values) {
+    // A renamed built-in row stops following the language (SET sees the old name).
+    sets.push('preset_key = CASE WHEN name = ? THEN preset_key ELSE NULL END');
+    binds.push(values.name);
+  }
   const row = await db
     .prepare(`UPDATE ${checked(table)} SET ${sets.join(', ')} WHERE id = ? RETURNING *`)
-    .bind(...Object.values(values), id)
+    .bind(...binds, id)
     .first();
   return row ? withBool(row) : null;
 }
