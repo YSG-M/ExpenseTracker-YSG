@@ -3,10 +3,11 @@ import { h, errorText } from './dom.js';
 
 /**
  * Opens a sheet. onSave may throw; its message is shown and the sheet stays open.
- * @param {{ title: string, body: Node[], saveLabel?: string, onSave?: () => Promise<void> | void }} opts
+ * onClose runs once when the sheet closes (e.g. to remove a keyboard listener).
+ * @param {{ title: string, body: Node[], saveLabel?: string, onSave?: () => Promise<void> | void, onClose?: () => void }} opts
  * @returns {() => void} close
  */
-export function openSheet({ title, body, saveLabel = '完成', onSave }) {
+export function openSheet({ title, body, saveLabel = '完成', onSave, onClose }) {
   const error = h('p', { class: 'error-text', role: 'alert' });
   const save = h('button', { type: 'button', class: 'sheet-save' }, saveLabel);
   const panel = h(
@@ -45,6 +46,7 @@ export function openSheet({ title, body, saveLabel = '完成', onSave }) {
   function close() {
     document.removeEventListener('keydown', onKey);
     backdrop.remove();
+    onClose?.();
   }
   return close;
 }

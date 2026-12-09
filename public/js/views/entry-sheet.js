@@ -129,6 +129,7 @@ function openEditor(opts) {
       opts.entry ? deleteButton(opts.entry, () => close(), opts.onChange) : null,
     ].filter((x) => x !== null),
     onSave: () => save(opts, payload(), rate),
+    onClose: pad.listen(),
   });
 }
 

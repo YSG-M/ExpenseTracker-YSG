@@ -13,6 +13,21 @@ export function pressKey(text, key) {
   return int === '0' ? key : text + key;
 }
 
+const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/**
+ * Maps a hardware key to a pad key, or null when the key belongs elsewhere:
+ * a modifier is held, or focus is in a field the user is typing into. Pure, exported for tests.
+ * @param {{ key: string, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean }} e
+ * @param {{ tagName?: string, isContentEditable?: boolean } | null} focused
+ */
+export function padKeyFor(e, focused) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (focused && (TYPING_TAGS.has(focused.tagName ?? '') || focused.isContentEditable)) return null;
+  if (e.key === 'Backspace') return '⌫';
+  return KEYS.includes(e.key) && e.key !== '⌫' ? e.key : null;
+}
+
 /** @param {string} initial @param {(text: string) => void} onChange */
 export function numpad(initial, onChange) {
   let text = initial;
@@ -25,17 +40,33 @@ export function numpad(initial, onChange) {
         {
           type: 'button',
           'aria-label': key === '⌫' ? '删除' : key,
-          onclick: () => {
-            text = pressKey(text, key);
-            onChange(text);
-          },
+          onclick: () => press(key),
         },
         key,
       ),
     ),
   );
+  const press = (/** @type {string} */ key) => {
+    text = pressKey(text, key);
+    onChange(text);
+  };
+  // Hardware keyboard types into the amount unless another field has focus.
+  // Only the top-most sheet reacts, so a sheet opened on top keeps its own keys.
+  const onKey = (/** @type {KeyboardEvent} */ e) => {
+    const sheets = document.querySelectorAll('.backdrop');
+    if (!sheets[sheets.length - 1]?.contains(pad)) return;
+    const key = padKeyFor(e, /** @type {HTMLElement | null} */ (document.activeElement));
+    if (!key) return;
+    e.preventDefault();
+    press(key);
+  };
   return {
     el: pad,
+    /** Starts listening to the keyboard; returns the function that stops it. */
+    listen: () => {
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    },
     value: () => text,
     /** @param {string} t */ set: (t) => {
       text = t;
