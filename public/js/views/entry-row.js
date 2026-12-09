@@ -9,11 +9,18 @@ import { formatCents } from '../../shared/money.js';
  *   category_id: number | null, note: string, linked_id: number | null, tag_ids: number[], participant_ids?: number[] }} Entry
  */
 
+/** "银行卡 → 👩 老婆" or "银行卡 → 现金". @param {Entry} e */
+function transferTitle(e) {
+  const p = e.to_account_id ? null : byId(store.participants, e.participant_ids?.[0]);
+  const target = e.to_account_id
+    ? byId(store.accounts, e.to_account_id)?.name
+    : p && `${p.icon} ${p.name}`.trim();
+  return `${byId(store.accounts, e.account_id)?.name ?? '?'} → ${target ?? '?'}`;
+}
+
 /** @param {Entry} e */
 function title(e) {
-  if (e.kind === 'transfer') {
-    return `${byId(store.accounts, e.account_id)?.name ?? '?'} → ${byId(store.accounts, e.to_account_id)?.name ?? '?'}`;
-  }
+  if (e.kind === 'transfer') return transferTitle(e);
   const c = byId(store.categories, e.category_id);
   const parent = c?.parent_id ? byId(store.categories, c.parent_id) : null;
   return parent ? `${parent.name} › ${c?.name}` : (c?.name ?? '?');
@@ -22,7 +29,9 @@ function title(e) {
 /** @param {Entry} e */
 function subtitle(e) {
   const tags = e.tag_ids.map((id) => byId(store.tags, id)?.name).filter(Boolean);
-  const people = (e.participant_ids ?? []).map((id) => byId(store.participants, id)).filter(Boolean);
+  const people = (e.kind === 'transfer' ? [] : (e.participant_ids ?? []))
+    .map((id) => byId(store.participants, id))
+    .filter(Boolean);
   const who = people.map((p) => `${p?.icon} ${p?.name}`.trim()).join(' ');
   const account = e.kind === 'transfer' ? '' : byId(store.accounts, e.account_id)?.name;
   return [e.note, ...tags.map((t) => `#${t}`), who, account].filter(Boolean).join(' · ');

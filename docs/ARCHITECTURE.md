@@ -99,6 +99,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/settings-categories.js`, `settings-tags.js`, `settings-rates.js`, `settings-budgets.js` | category, tag, exchange-rate and budget pages (export follows the same pattern) |
 | `js/views/budget-cards.js` | budget progress cards (首页, and 报表 for a chosen month) |
 | `js/views/settings-participants.js` | 参与者 list: add, edit, reorder (first = default for new entries), archive |
+| `js/views/entry-transfer.js` | transfer fields of the entry sheet: from my account to a person (or to another account) |
 | `js/views/home-sum.js` | 首页「自选支出」 line and its settings sheet |
 | `js/views/budget-detail.js` | budget breakdown per category → sub-category, month switch, all / weekday / weekend |
 | `js/views/settings-backup.js` | CSV export, JSON backup download, restore with two-tap confirm |

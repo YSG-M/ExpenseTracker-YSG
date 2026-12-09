@@ -162,14 +162,26 @@ export function tagSection(tags, range, stack) {
   return barSection('按标签（一笔有多个标签时每个都算）', items, (id) => ({ tag: String(id) }), range, stack);
 }
 
-/** @param {{ participant_id: number, cents: number }[]} people @param {Range} range @param {Stack} stack */
-export function participantSection(people, range, stack) {
-  const items = people.map((x) => {
+/** Bar items for participant totals. @param {{ participant_id: number, cents: number }[]} people */
+function personItems(people) {
+  return people.map((x) => {
     const p = byId(store.participants, x.participant_id);
     return { id: x.participant_id, label: p ? `${p.icon} ${p.name}`.trim() : '?', cents: x.cents };
   });
+}
+
+/** @param {{ participant_id: number, cents: number }[]} people @param {Range} range @param {Stack} stack */
+export function participantSection(people, range, stack) {
+  const items = personItems(people);
   const title = '按参与者支出（一笔有几个人，每人都算全额）';
   return barSection(title, items, (id) => ({ participant: String(id), kind: 'expense' }), range, stack);
+}
+
+/** Transfers from my accounts to people. @param {{ participant_id: number, cents: number }[]} people @param {Range} range @param {Stack} stack */
+export function transferSection(people, range, stack) {
+  const items = personItems(people);
+  const filter = (/** @type {number} */ id) => ({ participant: String(id), kind: 'transfer' });
+  return barSection('转给别人（不算在支出里）', items, filter, range, stack);
 }
 
 /** @param {{ account_id: number, cents: number }[]} accounts @param {Range} range @param {Stack} stack */

@@ -8,14 +8,14 @@ const LIVE = 'deleted_at IS NULL AND occurred_on BETWEEN ? AND ?';
 const TOP_LIMIT = 5;
 
 /**
- * Expense per tag or participant: an entry counts fully under each of its links.
- * @param {D1Database} db @param {'transaction_tags' | 'transaction_participants'} table @param {'tag_id' | 'participant_id'} col
+ * Expense (or transfers) per tag or participant: an entry counts fully under each of its links.
+ * @param {D1Database} db @param {'transaction_tags' | 'transaction_participants'} table @param {'tag_id' | 'participant_id'} col @param {'expense' | 'transfer'} [kind]
  */
-function linkTotals(db, table, col) {
+function linkTotals(db, table, col, kind = 'expense') {
   return db.prepare(
     `SELECT x.${col} AS id, SUM(t.base_cents) AS cents, COUNT(*) AS n
      FROM transactions t JOIN ${table} x ON x.transaction_id = t.id
-     WHERE t.deleted_at IS NULL AND t.occurred_on BETWEEN ? AND ? AND t.kind = 'expense'
+     WHERE t.deleted_at IS NULL AND t.occurred_on BETWEEN ? AND ? AND t.kind = '${kind === 'transfer' ? 'transfer' : 'expense'}'
      GROUP BY x.${col} ORDER BY cents DESC`,
   );
 }
@@ -32,7 +32,7 @@ const linkRow =
  * @param {D1Database} db @param {string} from @param {string} to @param {number} cpfCategoryId
  */
 export async function periodReport(db, from, to, cpfCategoryId) {
-  const [totals, byCategory, byTag, byAccount, top, byPerson] = await db.batch([
+  const [totals, byCategory, byTag, byAccount, top, byPerson, toPerson] = await db.batch([
     db
       .prepare(
         `SELECT kind, SUM(base_cents) AS cents, SUM(CASE WHEN category_id = ? THEN base_cents ELSE 0 END) AS cpf
@@ -56,6 +56,7 @@ export async function periodReport(db, from, to, cpfCategoryId) {
       )
       .bind(from, to, TOP_LIMIT),
     linkTotals(db, 'transaction_participants', 'participant_id').bind(from, to),
+    linkTotals(db, 'transaction_participants', 'participant_id', 'transfer').bind(from, to),
   ]);
   const sum = (/** @type {string} */ kind) => totals.results.find((r) => r.kind === kind);
   return {
@@ -72,6 +73,7 @@ export async function periodReport(db, from, to, cpfCategoryId) {
     byAccount: byAccount.results.map((r) => ({ account_id: Number(r.account_id), cents: Number(r.cents) })),
     top: top.results.map(withLinks),
     byParticipant: byPerson.results.map(linkRow('participant_id')),
+    transfersTo: toPerson.results.map(linkRow('participant_id')),
   };
 }
 

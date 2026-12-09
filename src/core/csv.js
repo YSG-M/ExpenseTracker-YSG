@@ -41,7 +41,7 @@ export function entryRow(e, names) {
   const { parent, child } = names.category(e.category_id);
   const account =
     e.kind === 'transfer'
-      ? `${names.account(e.account_id)} → ${names.account(e.to_account_id)}`
+      ? `${names.account(e.account_id)} → ${e.to_account_id ? names.account(e.to_account_id) : names.participants(e.participant_ids ?? [])}`
       : names.account(e.account_id);
   const sign = e.kind === 'expense' ? -1 : 1;
   return [

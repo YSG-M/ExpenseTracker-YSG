@@ -234,7 +234,8 @@ export async function accountDeltas(db) {
          FROM transactions WHERE deleted_at IS NULL GROUP BY account_id
        UNION ALL
        SELECT to_account_id AS id, SUM(to_amount_cents) AS delta
-         FROM transactions WHERE deleted_at IS NULL AND kind = 'transfer' GROUP BY to_account_id`,
+         FROM transactions WHERE deleted_at IS NULL AND kind = 'transfer' AND to_account_id IS NOT NULL
+         GROUP BY to_account_id`,
     )
     .all();
   return /** @type {{ id: number, delta: number }[]} */ (results);

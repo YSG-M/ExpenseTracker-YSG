@@ -1,7 +1,7 @@
 // The add / edit sheet: type, amount pad, category, account, currency, date, note, tags, participants, transfer.
 import { call, ApiError } from '../api.js';
 import { store, byId } from '../store.js';
-import { h, errorText } from '../ui/dom.js';
+import { h } from '../ui/dom.js';
 import { openSheet } from '../ui/sheet.js';
 import { textField, selectField, segmented, group } from '../ui/fields.js';
 import { numpad } from '../ui/numpad.js';
@@ -9,7 +9,6 @@ import { toast } from '../ui/toast.js';
 import { centsToInput } from '../ui/format.js';
 import { CURRENCIES } from '../../shared/currencies.js';
 import { localToday } from '../../shared/period.js';
-import { convertCents } from '../../shared/money.js';
 import {
   categoryPicker,
   tagPicker,
@@ -17,7 +16,8 @@ import {
   defaultParticipantIds,
   accountSelect,
 } from './entry-parts.js';
-import { rateLine, toBase, clearRates } from './entry-rate.js';
+import { rateLine, clearRates } from './entry-rate.js';
+import { transferFields } from './entry-transfer.js';
 
 /** @typedef {import('./entry-row.js').Entry} Entry */
 /** @typedef {{ entry?: Entry, preset?: Partial<Entry>, onChange: () => void }} SheetOptions */
@@ -28,6 +28,11 @@ const KINDS = [
   { value: 'transfer', label: '转账' },
 ];
 
+/** The person an edited transfer went to. @param {Entry | undefined} entry @returns {number | null} */
+function transferPerson(entry) {
+  return entry?.kind === 'transfer' ? (entry.participant_ids?.[0] ?? null) : null;
+}
+
 /** Starting values: the entry being edited, or a preset ("再记一笔"), or defaults. @param {SheetOptions} opts */
 function initialState({ entry, preset = {} }) {
   const src = /** @type {Partial<Entry>} */ (entry ?? preset);
@@ -36,6 +41,7 @@ function initialState({ entry, preset = {} }) {
     kind: /** @type {Entry['kind']} */ ('expense'),
     currency: account?.currency ?? store.settings.base_currency,
     to_account_id: /** @type {number | null} */ (null),
+    to_participant_id: transferPerson(entry),
     category_id: /** @type {number | null} */ (null),
     tag_ids: /** @type {number[]} */ ([]),
     participant_ids: entry ? [] : defaultParticipantIds(),
@@ -139,6 +145,7 @@ async function save(opts, body, rate) {
       category_id: body.category_id,
       currency: body.currency,
       to_account_id: body.to_account_id,
+      to_participant_id: body.to_participant_id,
     };
     toast(
       res.cpf_added ? '已保存，并自动记了 CPF' : '已保存',
@@ -196,52 +203,6 @@ function categoryFields(
       }
     ),
   };
-}
-
-/** Transfer: from, to, and the received amount when currencies differ. */
-function transferFields(
-  /** @type {ReturnType<typeof initialState>} */ state,
-  /** @type {any} */ currency,
-  /** @type {() => void} */ refresh,
-) {
-  const from = accountSelect('转出', state.account_id);
-  const to = accountSelect(
-    '转入',
-    state.to_account_id ?? store.accounts.find((a) => !a.archived && a.id !== state.account_id)?.id ?? null,
-  );
-  const received = textField('到账金额', state.to_amount, { inputmode: 'decimal' });
-  const sync = async () => {
-    const a = byId(store.accounts, Number(from.value()));
-    const b = byId(store.accounts, Number(to.value()));
-    currency.select.value = a?.currency ?? currency.value();
-    received.el.hidden = !a || !b || a.currency === b.currency;
-    if (!received.el.hidden && a && b && !received.value())
-      await prefill(received, a.currency, b.currency, state);
-    refresh();
-  };
-  from.select.addEventListener('change', sync);
-  to.select.addEventListener('change', sync);
-  sync().catch((err) => toast(errorText(err)));
-  return {
-    el: group('', [from.el, to.el, received.el]),
-    read: () => ({
-      account_id: Number(from.value()),
-      to_account_id: Number(to.value()),
-      to_amount: received.el.hidden ? undefined : received.value(),
-    }),
-  };
-}
-
-/** Fills the received amount from today's rates when both are known. */
-async function prefill(
-  /** @type {any} */ received,
-  /** @type {string} */ fromCur,
-  /** @type {string} */ toCur,
-  /** @type {any} */ state,
-) {
-  const [a, b] = await Promise.all([toBase(fromCur, state.occurred_on), toBase(toCur, state.occurred_on)]);
-  const cents = Number(state.amount) * 100;
-  if (a && b && cents > 0) received.input.value = centsToInput(convertCents(Math.round(cents), a / b));
 }
 
 /** Delete with 5 s undo (the CPF twin of a salary goes with it). */

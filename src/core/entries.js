@@ -34,6 +34,7 @@ export function cleanEntry(input) {
   const tagIds = input.tag_ids === undefined ? [] : v.idList(input.tag_ids, '标签', MAX_TAGS);
   const people =
     input.participant_ids === undefined ? [] : v.idList(input.participant_ids, '参与者', MAX_PARTICIPANTS);
+  const target = transfer ? transferTarget(input) : { to_account_id: null, person: null };
   return {
     kind,
     account_id: v.id(input.account_id, '账户'),
@@ -41,12 +42,25 @@ export function cleanEntry(input) {
     currency: v.currency(input.currency),
     occurred_on: v.date(input.occurred_on, '日期'),
     category_id: transfer ? null : v.id(input.category_id, '分类'),
-    to_account_id: transfer ? v.id(input.to_account_id, '转入账户') : null,
-    to_amount_cents: transfer && input.to_amount ? v.amount(input.to_amount, '到账金额') : null,
+    to_account_id: target.to_account_id,
+    to_amount_cents: target.to_account_id && input.to_amount ? v.amount(input.to_amount, '到账金额') : null,
     note: v.text(input.note, '备注'),
     tag_ids: transfer ? [] : tagIds,
-    participant_ids: transfer ? [] : people,
+    participant_ids: transfer ? (target.person ? [target.person] : []) : people,
   };
+}
+
+/**
+ * A transfer goes to a person (to_participant_id, stored as its one participant) or to one of my accounts.
+ * @param {Record<string, unknown>} input
+ */
+function transferTarget(input) {
+  const hasPerson = input.to_participant_id !== undefined && input.to_participant_id !== null;
+  const hasAccount = input.to_account_id !== undefined && input.to_account_id !== null;
+  if (hasPerson === hasAccount) throw new v.ValidationError('请选转给谁');
+  return hasPerson
+    ? { to_account_id: null, person: v.id(input.to_participant_id, '转给谁') }
+    : { to_account_id: v.id(input.to_account_id, '转入账户'), person: null };
 }
 
 /**
@@ -68,6 +82,7 @@ export function checkEntry(
     if (category?.kind !== e.kind) throw new v.ValidationError('分类和类型不一致');
     return e;
   }
+  if (e.to_account_id === null) return e; // to a person: any currency, priced like an expense
   checkUsable(toAccount, before?.to_account_id, '转入账户');
   return checkTransfer(e, /** @type {Account} */ (account), /** @type {Account} */ (toAccount));
 }

@@ -1,6 +1,6 @@
 # Feature spec: participants (参与者), quick sub-categories, home sum, budget breakdown
 
-Status: delivered 2026-12-08, waiting for the user's check (uncommitted, not deployed). Confirmed by the user 2026-12-08
+Status: done. Committed e5f89ba, deployed 2026-12-08, checked on the phone by the user. Confirmed by the user 2026-12-08
 (Q1: the first participant, initially "我", is pre-selected; Q2: report section wanted). Parts 2–4 added at the user's
 request the same day.
 
@@ -80,6 +80,17 @@ User's answers 2026-12-08: remembered and always shown; only one; when built fro
 |---|---|---|
 | H1 | Home sum of categories counts children; from a budget it follows budget edits; bad input 400; clear removes it | api test home-sum.test.mjs + UI |
 | B1 | Breakdown: per category with children; weekend / weekday totals split correctly; unknown budget 404 | api test + UI |
+
+## Part 5: transfers go to a person (2026-12-08, user: "从我这边转给其他人", deploy without waiting)
+- 转账 = from one of my accounts to a person from the same participants list (settings › 参与者). The "转给"
+  select lists people first (not the default "我"), then "我的账户 · …" so own-account transfers still work.
+- Stored without a schema change: kind 'transfer', to_account_id NULL, the person as the entry's one participant
+  (API field `to_participant_id`). Any currency, priced like an expense; lowers the account balance.
+- Not counted as 支出 (transfers never are); 报表 shows "转给别人" bars per person; 明细 filter 参与者 + 类型 转账.
+
+| # | Check | How verified |
+|---|---|---|
+| T1 | Transfer of S$200 to 老婆: balance −200, expense 0, report transfers_to 老婆 200; no target / both targets → "请选转给谁" | api test + UI |
 
 ## Decisions
 - Default participant = first active participant by sort order (no extra setting).

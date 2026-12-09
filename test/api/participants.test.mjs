@@ -143,3 +143,39 @@ test('C2 migration 0005 never duplicates an existing sub-category', () => {
     .get().n;
   assert.equal(dupes, 0);
 });
+
+test('T1 transfer to a person: lowers the balance, not an expense, in the report and filter; bad targets refused', async () => {
+  const { call } = await createClient();
+  const { wife } = await twoPeople(call);
+  const t = { kind: 'transfer', account_id: 2, currency: 'SGD', occurred_on: '2026-12-05', amount: '200' };
+  const res = await call('POST', '/api/transactions', { ...t, to_participant_id: wife });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.deepEqual([res.body.entry.to_account_id, res.body.entry.participant_ids], [null, [wife]]);
+  const bal = (await call('GET', '/api/accounts/balances')).body.balances;
+  assert.equal(bal[2], -20000);
+  const report = (await call('GET', '/api/reports/summary?from=2026-12-01&to=2026-12-31&today=2026-12-08'))
+    .body;
+  assert.equal(report.summary.expense_cents, 0);
+  assert.deepEqual(report.participants, []);
+  assert.deepEqual(report.transfers_to, [{ participant_id: wife, cents: 20000, count: 1 }]);
+  const listed = (
+    await call('GET', `/api/transactions?from=2026-12-01&to=2026-12-31&participant=${wife}&kind=transfer`)
+  ).body;
+  assert.equal(listed.entries.length, 1);
+  // a foreign currency is fine for a person
+  const usd = await call('POST', '/api/transactions', {
+    ...t,
+    currency: 'USD',
+    to_participant_id: wife,
+    manual_rate: { currency: 'USD', rate: '1.3' },
+  });
+  assert.equal(usd.status, 201, JSON.stringify(usd.body));
+  assert.equal((await call('POST', '/api/transactions', t)).body.error, '请选转给谁');
+  assert.equal(
+    (await call('POST', '/api/transactions', { ...t, to_participant_id: wife, to_account_id: 1 })).body.error,
+    '请选转给谁',
+  );
+  assert.equal((await call('POST', '/api/transactions', { ...t, to_participant_id: 99 })).status, 400);
+  // between my own accounts still works
+  assert.equal((await call('POST', '/api/transactions', { ...t, to_account_id: 1 })).status, 201);
+});

@@ -23,6 +23,7 @@ export async function summary({ url, config }) {
     categories: rollUp(data.byCategory, categories),
     tags: data.byTag,
     participants: data.byParticipant,
+    transfers_to: data.transfersTo,
     accounts: data.byAccount,
     top: data.top,
   });
