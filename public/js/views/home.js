@@ -10,6 +10,7 @@ import { openEntrySheet } from './entry-sheet.js';
 import { budgetCards } from './budget-cards.js';
 import { budgetsPage } from './settings-budgets.js';
 import { homeSumLine } from './home-sum.js';
+import { revealer } from '../ui/reveal.js';
 import { t } from '../i18n.js';
 
 /** @type {import('../ui/nav.js').Page} */
@@ -20,39 +21,42 @@ export const homePage = {
     const month = localToday().slice(0, 7);
     const { from, to } = monthRange(month);
     const cpfId = store.settings.cpf_category_id;
+    const reveal = revealer();
     const [{ totals }, cpf, recent, budgets, sumLine] = await Promise.all([
       call('GET', `/api/transactions?from=${from}&to=${to}`),
       call('GET', `/api/transactions?from=${from}&to=${to}&kind=expense&category=${cpfId}`),
       loadRecent(),
       budgetCards(() => stack.push(budgetsPage)),
-      homeSumLine(month, stack),
+      homeSumLine(month, stack, reveal),
     ]);
     const base = store.settings.base_currency;
     const out = totals.expense?.cents ?? 0;
     const inc = totals.income?.cents ?? 0;
     const cpfOut = cpf.totals.expense?.cents ?? 0;
+    const money = (/** @type {number} */ cents) => formatCents(cents, base);
     content.append(
       h(
         'div',
         { class: 'hero group' },
-        h('span', { class: 'muted small' }, t('{month} 支出', { month: monthLabel(month) })),
-        h('span', { class: 'hero-amount' }, formatCents(out, base)),
+        h(
+          'div',
+          { class: 'hero-head' },
+          h('span', { class: 'muted small' }, t('{month} 支出', { month: monthLabel(month) })),
+          reveal.button,
+        ),
+        reveal.text('hero-amount', (show) => show(money(out))),
         cpfOut > 0
-          ? h(
-              'span',
-              { class: 'muted small' },
+          ? reveal.text('muted small', (show) =>
               t('其中公积金 {cpf} · 不含公积金 {rest}', {
-                cpf: formatCents(cpfOut, base),
-                rest: formatCents(out - cpfOut, base),
+                cpf: show(money(cpfOut)),
+                rest: show(money(out - cpfOut)),
               }),
             )
           : null,
-        h(
-          'span',
-          { class: 'muted small' },
+        reveal.text('muted small', (show) =>
           t(cpfOut > 0 ? '收入 {income} · 结余 {balance}（已扣公积金）' : '收入 {income} · 结余 {balance}', {
-            income: formatCents(inc, base),
-            balance: formatCents(inc - out, base),
+            income: show(money(inc)),
+            balance: show(money(inc - out)),
           }),
         ),
         sumLine,

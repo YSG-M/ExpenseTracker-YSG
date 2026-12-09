@@ -112,7 +112,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
 | `js/views/placeholder.js` | tabs not built yet |
 | `js/charts/` (`svg.js`, `tooltip.js`, `donut.js`, `hbars.js`, `trend.js`, `ring.js`) | hand-written SVG/HTML charts, no library. Series colours are CSS variables in `base.css` (`--series-income`, `--series-expense`, `--series-bar`), checked with the dataviz palette validator; every chart also shows its numbers as text (list, labels or table) |
-| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker |
+| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`, `reveal.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker, amounts hidden behind an eye button (delay per device) |
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;

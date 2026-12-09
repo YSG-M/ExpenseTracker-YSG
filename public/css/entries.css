@@ -273,3 +273,16 @@
   background: var(--card);
   font-size: 14px;
 }
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reveal-btn {
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 6px;
+  margin: -4px -6px;
+}

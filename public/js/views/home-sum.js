@@ -12,8 +12,11 @@ import { t } from '../i18n.js';
 /** @typedef {{ name: string, budget_id: number | null, category_ids: number[] }} HomeSum */
 /** @typedef {import('../ui/nav.js').Stack} Stack */
 
-/** The line under the hero amount: the saved sum, or a link to set one up. @param {string} month @param {Stack} stack */
-export async function homeSumLine(month, stack) {
+/**
+ * The line under the hero amount: the saved sum (hidden with the others), or a link to set one up.
+ * @param {string} month @param {Stack} stack @param {ReturnType<typeof import("../ui/reveal.js").revealer>} reveal
+ */
+export async function homeSumLine(month, stack, reveal) {
   /** @type {{ home_sum: HomeSum | null, cents: number | null }} */
   const data = await call('GET', `/api/home-sum?month=${month}`);
   const open = () => editHomeSum(data.home_sum, stack);
@@ -23,15 +26,19 @@ export async function homeSumLine(month, stack) {
       { type: 'button', class: 'link-btn home-sum-add', onclick: open },
       t('＋ 自选支出合计'),
     );
+  const cents = data.cents;
   const value =
-    data.cents === null
-      ? t('预算已不存在，点这里重选')
-      : formatCents(data.cents, store.settings.base_currency);
+    cents === null
+      ? h('span', { class: 'home-sum-value' }, t('预算已不存在，点这里重选'), ' ›')
+      : reveal.text(
+          'home-sum-value',
+          (show) => `${show(formatCents(cents, store.settings.base_currency))} ›`,
+        );
   return h(
     'button',
     { type: 'button', class: 'home-sum', onclick: open },
     h('span', { class: 'muted small' }, data.home_sum.name),
-    h('span', { class: 'home-sum-value' }, value, ' ›'),
+    value,
   );
 }
 

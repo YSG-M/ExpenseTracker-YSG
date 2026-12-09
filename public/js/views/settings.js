@@ -13,6 +13,7 @@ import { ratesPage } from './settings-rates.js';
 import { budgetsPage } from './settings-budgets.js';
 import { backupPage } from './settings-backup.js';
 import { t, lang, setLang, LANG_NAMES } from '../i18n.js';
+import { revealSeconds, setRevealSeconds, cleanSeconds } from '../ui/reveal.js';
 
 /** @param {string} label @param {string} detail @param {() => void} onclick */
 const linkRow = (label, detail, onclick) =>
@@ -58,13 +59,33 @@ export const settingsPage = {
         linkRow(t('公积金分类'), categoryName(s.cpf_category_id), () => editCpf(stack)),
       ]),
       h('p', { class: 'group-footer' }, t('记工资时填税前金额，系统会自动按比例生成一笔公积金（CPF）支出。')),
-      ...group('', [linkRow(t('语言'), LANG_NAMES[lang()], pickLanguage)]),
+      ...group(t('这台设备'), [
+        linkRow(t('语言'), LANG_NAMES[lang()], pickLanguage),
+        linkRow(t('金额自动隐藏'), t('{n} 秒后', { n: revealSeconds() }), () => editReveal(stack)),
+      ]),
+      h('p', { class: 'group-footer' }, t('首页金额默认显示成 ****，点小眼睛显示，过这么多秒自动隐藏。')),
       ...group('', [
         h('button', { type: 'button', class: 'row row-button danger', onclick: logout }, t('退出登录')),
       ]),
     );
   },
 };
+
+/** How long home amounts stay visible after tapping the eye. @param {import('../ui/nav.js').Stack} stack */
+function editReveal(stack) {
+  const seconds = textField(t('秒数'), String(revealSeconds()), { inputmode: 'numeric' });
+  openSheet({
+    title: t('金额自动隐藏'),
+    body: [...group('', [seconds.el]), h('p', { class: 'group-footer' }, t('最少 1 秒，最多 3600 秒。'))],
+    onSave() {
+      const n = cleanSeconds(seconds.value());
+      if (n === null) throw new Error(t('请填 1 到 3600 之间的整数'));
+      setRevealSeconds(n);
+      toast(t('已保存'));
+      stack.refresh();
+    },
+  });
+}
 
 /** Switching reloads the page in the new language; the login stays. */
 function pickLanguage() {
