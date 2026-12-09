@@ -60,3 +60,10 @@ export function found(row, label) {
   if (!row) throw new HttpError(404, `找不到这个${label}`);
   return row;
 }
+
+/** Response for deleteIfUnused: 404 unknown, 409 used, else ok. @param {'missing' | 'used' | 'deleted'} outcome @param {string} label */
+export function deleted(outcome, label) {
+  if (outcome === 'missing') throw new HttpError(404, `找不到这个${label}`);
+  if (outcome === 'used') throw new HttpError(409, '已经有账用了它，只能停用');
+  return json({ ok: true });
+}

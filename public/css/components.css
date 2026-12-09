@@ -216,6 +216,29 @@ body {
   font-weight: 600;
 }
 
+/* ---------- Icon picker ---------- */
+.row.icon-picker {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.icon-grid button {
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  font-size: 22px;
+  line-height: 1;
+  padding: 6px 0;
+}
+.icon-grid button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--text3) 22%, transparent);
+}
+
 /* ---------- Colour swatches ---------- */
 .swatches {
   flex-wrap: wrap;

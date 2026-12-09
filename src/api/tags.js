@@ -1,8 +1,8 @@
-// Tag endpoints: list, create, edit, archive/restore.
-import { json, readJson, found, HttpError } from '../http.js';
+// Tag endpoints: list, create, edit, archive/restore, delete (unused only).
+import { json, readJson, found, HttpError, deleted } from '../http.js';
 import * as v from '../core/validate.js';
 import { cleanTag } from '../core/tags.js';
-import { getRow, insertRow, updateRow, setArchived } from '../db/catalog.js';
+import { getRow, insertRow, updateRow, setArchived, withUse, deleteIfUnused } from '../db/catalog.js';
 import { listTags, findTagByName } from '../db/tags.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
@@ -15,7 +15,7 @@ async function checkUniqueName(db, name, id) {
 
 /** @param {Ctx} ctx */
 export async function list({ config }) {
-  return json({ tags: await listTags(config.db) });
+  return json({ tags: await withUse(config.db, 'tags', await listTags(config.db)) });
 }
 
 /** @param {Ctx} ctx */
@@ -38,4 +38,9 @@ export async function archive({ request, config, params }) {
   const tag = found(await getRow(config.db, 'tags', params.id), '标签');
   await setArchived(config.db, 'tags', tag.id, v.bool((await readJson(request)).archived, '归档'));
   return json({ ok: true });
+}
+
+/** @param {Ctx} ctx */
+export async function remove({ config, params }) {
+  return deleted(await deleteIfUnused(config.db, 'tags', params.id), '标签');
 }

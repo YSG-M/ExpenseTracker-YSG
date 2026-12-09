@@ -1,11 +1,13 @@
-// 设置 › 参与者: who took part in an entry (names only, not logins). Add, edit, reorder, archive / restore.
+// 设置 › 参与者: who took part in an entry (names only, not logins). Add, edit, reorder, delete or stop / restore.
 import { call } from '../api.js';
 import { store, refresh } from '../store.js';
 import { h, badge } from '../ui/dom.js';
-import { openSheet, dangerButton } from '../ui/sheet.js';
+import { openSheet } from '../ui/sheet.js';
 import { textField, swatchField, group } from '../ui/fields.js';
 import { moveButtons } from '../ui/reorder.js';
 import { toast } from '../ui/toast.js';
+import { stopOrDeleteRows } from './catalog-actions.js';
+import { iconField } from '../ui/icon-field.js';
 
 /** @typedef {import('../store.js').Participant} Participant */
 /** @typedef {import('../ui/nav.js').Stack} Stack */
@@ -36,7 +38,7 @@ export const participantsPage = {
       h('p', { class: 'group-footer' }, '记一笔时默认选中排第一的人。只是记录，不会分摊金额，也不需要登录。'),
       ...(archived.length
         ? group(
-            '已归档（点一下恢复）',
+            '已停用（点一下恢复）',
             archived.map((p) =>
               h(
                 'button',
@@ -60,23 +62,22 @@ async function saveOrder(ids, stack) {
 /** @param {number} id @param {boolean} archived @param {Stack} stack */
 async function setArchived(id, archived, stack) {
   await call('POST', `/api/participants/${id}/archive`, { archived });
-  toast(archived ? '已归档' : '已恢复');
+  toast(archived ? '已停用' : '已恢复');
   stack.refresh();
 }
 
 /** @param {Participant | null} p @param {Stack} stack */
 function editParticipant(p, stack) {
   const name = textField('名称', p?.name ?? '', { maxlength: 20, placeholder: '如 老婆、孩子、朋友A' });
-  const icon = textField('图标', p?.icon ?? '', { maxlength: 16, placeholder: '一个表情，如 👩' });
+  const icon = iconField(p?.icon ?? '', '一个表情，如 👩');
   const color = swatchField(p?.color ?? '');
   const close = openSheet({
     title: p ? '编辑参与者' : '新参与者',
     body: [
       ...group('', [name.el, icon.el]),
+      ...group('选个图标', [icon.picker]),
       ...group('颜色', [color.el]),
-      ...(p
-        ? group('', [dangerButton('归档', async () => (close(), await setArchived(p.id, true, stack)))])
-        : []),
+      ...stopOrDeleteRows('/api/participants', p, () => close(), stack),
     ],
     async onSave() {
       await call(p ? 'PUT' : 'POST', p ? `/api/participants/${p.id}` : '/api/participants', {

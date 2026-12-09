@@ -2,13 +2,15 @@
 import { call } from '../api.js';
 import { store, refresh } from '../store.js';
 import { h, badge } from '../ui/dom.js';
-import { openSheet, dangerButton } from '../ui/sheet.js';
+import { openSheet } from '../ui/sheet.js';
 import { textField, selectField, swatchField, group } from '../ui/fields.js';
 import { moveButtons } from '../ui/reorder.js';
 import { toast } from '../ui/toast.js';
 import { formatCents } from '../../shared/money.js';
 import { CURRENCIES } from '../../shared/currencies.js';
 import { recordsPage } from './records.js';
+import { stopOrDeleteRows } from './catalog-actions.js';
+import { iconField } from '../ui/icon-field.js';
 
 const ACCOUNT_TYPES = { cash: '现金', bank: '银行卡', credit: '信用卡', cpf: 'CPF', other: '其他' };
 let reordering = false;
@@ -81,7 +83,7 @@ function archivedGroup(stack) {
   const archived = store.accounts.filter((a) => a.archived);
   if (!archived.length) return [];
   return group(
-    '已归档（点一下恢复）',
+    '已停用（点一下恢复）',
     archived.map((a) =>
       h(
         'button',
@@ -96,7 +98,7 @@ function archivedGroup(stack) {
 /** @param {number} id @param {boolean} archived @param {import('../ui/nav.js').Stack} stack */
 async function setArchived(id, archived, stack) {
   await call('POST', `/api/accounts/${id}/archive`, { archived });
-  toast(archived ? '已归档' : '已恢复');
+  toast(archived ? '已停用' : '已恢复');
   stack.refresh();
 }
 
@@ -118,7 +120,7 @@ function formValues(account) {
 function editAccount(account, stack) {
   const values = formValues(account);
   const name = textField('名称', values.name, { maxlength: 20 });
-  const icon = textField('图标', values.icon, { maxlength: 16, placeholder: '一个表情，如 🏦' });
+  const icon = iconField(values.icon, '一个表情，如 🏦');
   const type = selectField(
     '类型',
     Object.entries(ACCOUNT_TYPES).map(([value, label]) => ({ value, label })),
@@ -137,11 +139,10 @@ function editAccount(account, stack) {
     title: account ? '编辑账户' : '新账户',
     body: [
       ...group('', [name.el, icon.el, type.el, currency.el, opening.el]),
+      ...group('选个图标', [icon.picker]),
       ...group('颜色', [color.el]),
       h('p', { class: 'group-footer' }, '信用卡欠款可填负数，如 -300。账户有记录后不能再改币种。'),
-      ...(account
-        ? group('', [dangerButton('归档', async () => (close(), await setArchived(account.id, true, stack)))])
-        : []),
+      ...stopOrDeleteRows('/api/accounts', account, () => close(), stack),
     ],
     async onSave() {
       const body = {

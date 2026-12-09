@@ -6,6 +6,8 @@ import { openSheet, dangerButton } from '../ui/sheet.js';
 import { textField, selectField, swatchField, segmented, group } from '../ui/fields.js';
 import { moveButtons } from '../ui/reorder.js';
 import { toast } from '../ui/toast.js';
+import { stopOrDeleteRows } from './catalog-actions.js';
+import { iconField } from '../ui/icon-field.js';
 
 /** @typedef {import('../store.js').Category} Category */
 /** @typedef {import('../ui/nav.js').Stack} Stack */
@@ -60,7 +62,7 @@ export const categoriesPage = {
       ),
       ...(archived.length
         ? group(
-            '已归档（点一下恢复）',
+            '已停用（点一下恢复）',
             archived.map((c) =>
               h(
                 'button',
@@ -136,15 +138,15 @@ function manageRows(c, close, stack) {
       into.el,
       dangerButton('合并', () => run('merge', { into: Number(into.value()) }, '已合并')),
     ]),
-    h('p', { class: 'group-footer' }, '合并会把这个分类的所有记录移到目标分类，然后归档这个分类。'),
-    ...group('', [dangerButton('归档', () => run('archive', { archived: true }, '已归档'))]),
+    h('p', { class: 'group-footer' }, '合并会把这个分类的所有记录移到目标分类，然后停用这个分类。'),
+    ...stopOrDeleteRows('/api/categories', c, close, stack),
   ];
 }
 
 /** @param {Category | null} c @param {Stack} stack */
 function editCategory(c, stack) {
   const name = textField('名称', c?.name ?? '', { maxlength: 20 });
-  const icon = textField('图标', c?.icon ?? '', { maxlength: 16, placeholder: '一个表情，如 🍜' });
+  const icon = iconField(c?.icon ?? '', '一个表情；子分类不填就用上级的');
   const parent = selectField('上级分类', parentOptions(c), c?.parent_id ? String(c.parent_id) : '');
   const color = swatchField(c?.color ?? '');
   /** @type {() => void} */
@@ -153,6 +155,7 @@ function editCategory(c, stack) {
     title: c ? '编辑分类' : `新${view.kind === 'expense' ? '支出' : '收入'}分类`,
     body: [
       ...group('', [name.el, icon.el, parent.el]),
+      ...group('选个图标', [icon.picker]),
       ...group('颜色', [color.el]),
       ...(c ? manageRows(c, () => close(), stack) : []),
     ],

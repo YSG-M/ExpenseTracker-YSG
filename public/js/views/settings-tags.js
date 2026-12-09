@@ -2,9 +2,10 @@
 import { call } from '../api.js';
 import { store, refresh } from '../store.js';
 import { h } from '../ui/dom.js';
-import { openSheet, dangerButton } from '../ui/sheet.js';
+import { openSheet } from '../ui/sheet.js';
 import { textField, swatchField, group } from '../ui/fields.js';
 import { toast } from '../ui/toast.js';
+import { stopOrDeleteRows } from './catalog-actions.js';
 
 /** @param {import('../store.js').Tag} tag */
 const dot = (tag) => h('span', { class: 'tag-dot', style: { background: tag.color || 'var(--text3)' } });
@@ -33,7 +34,7 @@ export const tagsPage = {
       ),
       ...(archived.length
         ? group(
-            '已归档（点一下恢复）',
+            '已停用（点一下恢复）',
             archived.map((t) =>
               h(
                 'button',
@@ -51,7 +52,7 @@ export const tagsPage = {
 /** @param {number} id @param {boolean} archived @param {import('../ui/nav.js').Stack} stack */
 async function setArchived(id, archived, stack) {
   await call('POST', `/api/tags/${id}/archive`, { archived });
-  toast(archived ? '已归档' : '已恢复');
+  toast(archived ? '已停用' : '已恢复');
   stack.refresh();
 }
 
@@ -64,9 +65,7 @@ function editTag(tag, stack) {
     body: [
       ...group('', [name.el]),
       ...group('颜色', [color.el]),
-      ...(tag
-        ? group('', [dangerButton('归档', async () => (close(), await setArchived(tag.id, true, stack)))])
-        : []),
+      ...stopOrDeleteRows('/api/tags', tag, () => close(), stack),
     ],
     async onSave() {
       await call(tag ? 'PUT' : 'POST', tag ? `/api/tags/${tag.id}` : '/api/tags', {

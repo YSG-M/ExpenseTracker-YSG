@@ -1,5 +1,5 @@
-// Category endpoints: list, create, edit, archive/restore, reorder, merge.
-import { json, readJson, found } from '../http.js';
+// Category endpoints: list, create, edit, archive/restore, reorder, merge, delete (unused only).
+import { json, readJson, found, deleted } from '../http.js';
 import * as v from '../core/validate.js';
 import {
   cleanNewCategory,
@@ -10,16 +10,39 @@ import {
   isDuplicateName,
 } from '../core/categories.js';
 import { parseSettings } from '../core/settings.js';
-import { getRow, insertRow, updateRow, setArchived, reorder } from '../db/catalog.js';
+import {
+  getRow,
+  insertRow,
+  updateRow,
+  setArchived,
+  reorder,
+  withUse,
+  deleteIfUnused,
+} from '../db/catalog.js';
 import { listCategories, countChildren, nextCategorySort, mergeCategory } from '../db/categories.js';
 import { readSettings } from '../db/settings.js';
+import { HOME_SUM_KEY, parseHomeSum } from '../core/home-sum.js';
 
 /** @typedef {import('../http.js').Ctx} Ctx */
 /** @typedef {import('../core/categories.js').Category} Category */
 
 /** @param {Ctx} ctx */
 export async function list({ config }) {
-  return json({ categories: await listCategories(config.db) });
+  return json({
+    categories: await withUse(
+      config.db,
+      'categories',
+      await listCategories(config.db),
+      await settingRefs(config.db),
+    ),
+  });
+}
+
+/** Categories the settings point at: salary, CPF and the home sum. @param {import('../config.js').D1Database} db */
+async function settingRefs(db) {
+  const raw = await readSettings(db);
+  const s = parseSettings(raw);
+  return [s.salary_category_id, s.cpf_category_id, ...(parseHomeSum(raw[HOME_SUM_KEY])?.category_ids ?? [])];
 }
 
 /** @param {import('../config.js').D1Database} db @param {number} id */
@@ -31,12 +54,9 @@ async function getCategory(db, id) {
 export async function create({ request, config }) {
   const input = cleanNewCategory(await readJson(request));
   if (input.parent_id !== null) {
-    checkParent(
-      null,
-      /** @type {Category | null} */ (await getRow(config.db, 'categories', input.parent_id)),
-      input.kind,
-      0,
-    );
+    const parent = /** @type {Category | null} */ (await getRow(config.db, 'categories', input.parent_id));
+    checkParent(null, parent, input.kind, 0);
+    if (!input.icon && parent) input.icon = parent.icon; // a new sub-category looks like its parent
   }
   if (isDuplicateName(await listCategories(config.db), input))
     throw new v.ValidationError('这里已有同名分类');
@@ -90,4 +110,12 @@ export async function merge({ request, config, params }) {
   checkMerge(source, target, settings, await countChildren(config.db, source.id, { activeOnly: true }));
   await mergeCategory(config.db, source.id, target.id);
   return json({ ok: true });
+}
+
+/** @param {Ctx} ctx */
+export async function remove({ config, params }) {
+  return deleted(
+    await deleteIfUnused(config.db, 'categories', params.id, await settingRefs(config.db)),
+    '分类',
+  );
 }

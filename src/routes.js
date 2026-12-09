@@ -29,24 +29,28 @@ export const routes = [
   { method: 'POST', pattern: '/api/accounts/sort', handler: accounts.sort },
   { method: 'PUT', pattern: '/api/accounts/:id', handler: accounts.update },
   { method: 'POST', pattern: '/api/accounts/:id/archive', handler: accounts.archive },
+  { method: 'DELETE', pattern: '/api/accounts/:id', handler: accounts.remove },
 
   { method: 'GET', pattern: '/api/categories', handler: categories.list },
   { method: 'POST', pattern: '/api/categories', handler: categories.create },
   { method: 'POST', pattern: '/api/categories/sort', handler: categories.sort },
   { method: 'PUT', pattern: '/api/categories/:id', handler: categories.update },
   { method: 'POST', pattern: '/api/categories/:id/archive', handler: categories.archive },
+  { method: 'DELETE', pattern: '/api/categories/:id', handler: categories.remove },
   { method: 'POST', pattern: '/api/categories/:id/merge', handler: categories.merge },
 
   { method: 'GET', pattern: '/api/tags', handler: tags.list },
   { method: 'POST', pattern: '/api/tags', handler: tags.create },
   { method: 'PUT', pattern: '/api/tags/:id', handler: tags.update },
   { method: 'POST', pattern: '/api/tags/:id/archive', handler: tags.archive },
+  { method: 'DELETE', pattern: '/api/tags/:id', handler: tags.remove },
 
   { method: 'GET', pattern: '/api/participants', handler: participants.list },
   { method: 'POST', pattern: '/api/participants', handler: participants.create },
   { method: 'POST', pattern: '/api/participants/sort', handler: participants.sort },
   { method: 'PUT', pattern: '/api/participants/:id', handler: participants.update },
   { method: 'POST', pattern: '/api/participants/:id/archive', handler: participants.archive },
+  { method: 'DELETE', pattern: '/api/participants/:id', handler: participants.remove },
 
   { method: 'GET', pattern: '/api/settings', handler: settings.get },
   { method: 'PUT', pattern: '/api/settings', handler: settings.update },

@@ -43,7 +43,7 @@ export const budgetsPage = {
       ),
       ...(archived.length
         ? group(
-            '已归档（点一下恢复）',
+            '已停用（点一下恢复）',
             archived.map((b) =>
               h(
                 'button',
@@ -84,7 +84,7 @@ function budgetRow(b, overrides, stack) {
 /** @param {number} id @param {boolean} archived @param {Stack} stack */
 async function setArchived(id, archived, stack) {
   await call('POST', `/api/budgets/${id}/archive`, { archived });
-  toast(archived ? '已归档' : '已恢复');
+  toast(archived ? '已停用' : '已恢复');
   stack.refresh();
 }
 
@@ -117,7 +117,7 @@ function editBudget(b, overrides, stack) {
       ...(b
         ? [
             ...group('只改这个月', [thisMonth.el]),
-            ...group('', [dangerButton('归档', async () => (close(), await setArchived(b.id, true, stack)))]),
+            ...group('', [dangerButton('停用', async () => (close(), await setArchived(b.id, true, stack)))]),
           ]
         : []),
     ],
