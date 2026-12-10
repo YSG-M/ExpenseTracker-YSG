@@ -19,8 +19,6 @@ export const EN = {
   金额自动隐藏: 'Hide amounts again',
   '{n} 秒后': 'after {n} s',
   秒数: 'Seconds',
-  '首页金额默认显示成 ****，点小眼睛显示，过这么多秒自动隐藏。':
-    'Home amounts show as **** until you tap the eye, then hide again after this many seconds.',
   '最少 1 秒，最多 3600 秒。': 'At least 1 second, at most 3600.',
   '请填 1 到 3600 之间的整数': 'Enter a whole number from 1 to 3600',
   显示金额: 'Show amounts',
@@ -118,8 +116,6 @@ export const EN = {
 
   // home
   '{month} 支出': '{month} spending',
-  '其中公积金 {cpf} · 不含公积金 {rest}': 'incl. CPF {cpf} · excl. CPF {rest}',
-  '收入 {income} · 结余 {balance}（已扣公积金）': 'Income {income} · Balance {balance} (after CPF)',
   '收入 {income} · 结余 {balance}': 'Income {income} · Balance {balance}',
   '＋ 记一笔': '＋ Add entry',
   最近: 'Recent',
@@ -191,8 +187,6 @@ export const EN = {
   '已保存，并自动记了公积金': 'Saved, with the CPF entry added',
   '公积金（自动）': 'CPF (auto)',
   'CPF（自动）': 'CPF (auto)',
-  '这是工资自动生成的公积金（CPF）记录。改或删工资那笔，它会跟着变。':
-    'This CPF entry was made from a salary. Edit or delete the salary and it follows.',
   '＋ 子分类': '＋ Sub-category',
   子分类名称: 'Sub-category name',
   '还没有标签，可以在 设置 › 标签 里加。': 'No tags yet. Add them in Settings › Tags.',
@@ -287,7 +281,6 @@ export const EN = {
 
   // categories
   添加分类: 'Add category',
-  '公积金 自动': 'CPF auto',
   '无（一级分类）': 'None (top level)',
   合并到: 'Merge into',
   '合并会把这个分类的所有记录移到目标分类，然后停用这个分类。':
@@ -308,13 +301,10 @@ export const EN = {
   上级分类已停用: 'The parent category is disabled',
   '这个分类下面还有子分类，不能再放到别的分类下面':
     'This category has sub-categories, so it cannot go under another category',
-  '工资 / 公积金分类不能停用，先在设置里换一个':
-    'The salary / CPF category cannot be disabled. Choose another in Settings first',
   先停用或移走它的子分类: 'Disable or move its sub-categories first',
   不能合并到自己: 'A category cannot merge into itself',
   支出和收入分类不能合并: 'Expense and income categories cannot be merged',
   目标分类已停用: 'The target category is disabled',
-  '工资 / 公积金分类不能合并掉': 'The salary / CPF category cannot be merged away',
   先处理它的子分类: 'Deal with its sub-categories first',
   分类不对: 'The category is not valid',
 
@@ -367,9 +357,6 @@ export const EN = {
   公积金比例: 'CPF rate',
   '公积金比例 %': 'CPF rate %',
   工资分类: 'Salary category',
-  公积金分类: 'CPF category',
-  '记工资时填税前金额，系统会自动按比例生成一笔公积金（CPF）支出。':
-    'Enter salary before deductions; a CPF expense at this rate is added automatically.',
   '个人公积金（CPF）缴费比例随年龄变化，55 岁以下一般是 20%。':
     'The employee CPF rate depends on age; under 55 it is usually 20%.',
   '已经有记录了，不能再改主币种': 'There are entries already, so the base currency cannot change',
@@ -429,4 +416,19 @@ export const EN = {
   请先登录: 'Please log in first',
   密码不对: 'Wrong password',
   '密码错误次数太多，请 15 分钟后再试': 'Too many wrong passwords. Try again in 15 minutes',
+  // CPF as a transfer to the CPF account (D09)
+  '这是工资自动转到公积金账户的那部分（CPF）。改或删工资那笔，它会跟着变。':
+    'This is the CPF part of a salary, moved to the CPF account automatically. Edit or delete the salary and it follows.',
+  '公积金存入 {cpf}（不算支出，结余已扣）': 'CPF saved {cpf} (not an expense; balance is after it)',
+  公积金账户: 'CPF account',
+  '记工资时填税前金额，系统会自动按比例把公积金（CPF）转到公积金账户，不算支出。':
+    'Enter salary before deductions; the CPF part at this rate moves to the CPF account automatically and is not an expense.',
+  '首页金额默认显示成 ****，点一下金额那块就显示，过这么多秒自动隐藏。':
+    'Home amounts show as **** by default. Tap the amounts card to show them; they hide again after this many seconds.',
+  '公积金账户不能停用或删除，先在设置里换一个':
+    'The CPF account cannot be archived or deleted. Choose another in Settings first',
+  先在设置里选一个公积金账户: 'Choose a CPF account in Settings first',
+  '工资分类不能停用，先在设置里换一个':
+    'The salary category cannot be disabled. Choose another in Settings first',
+  工资分类不能合并掉: 'The salary category cannot be merged away',
 };

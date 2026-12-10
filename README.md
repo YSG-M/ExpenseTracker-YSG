@@ -34,7 +34,7 @@ npm run format    # fix formatting
 | `APP_PASSWORD` | `.dev.vars` / `wrangler secret put` | password for the page |
 | `SESSION_SECRET` | `.dev.vars` / `wrangler secret put` | signs the login cookie (≥ 32 chars); changing it logs everyone out |
 
-Base currency, CPF rate and the salary/CPF categories are set inside the app (settings table).
+Base currency, CPF rate, the salary category and the CPF account are set inside the app (settings table).
 
 ## Deploy to Cloudflare
 

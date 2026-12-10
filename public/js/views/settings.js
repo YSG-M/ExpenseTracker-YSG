@@ -14,6 +14,7 @@ import { budgetsPage } from './settings-budgets.js';
 import { backupPage } from './settings-backup.js';
 import { t, lang, setLang, LANG_NAMES } from '../i18n.js';
 import { revealSeconds, setRevealSeconds, cleanSeconds } from '../ui/reveal.js';
+import { accountSelect } from './entry-parts.js';
 
 /** @param {string} label @param {string} detail @param {() => void} onclick */
 const linkRow = (label, detail, onclick) =>
@@ -56,14 +57,24 @@ export const settingsPage = {
       ...group(t('工资与公积金'), [
         linkRow(t('公积金比例'), `${Math.round(s.cpf_rate * 10000) / 100}%`, () => editCpf(stack)),
         linkRow(t('工资分类'), categoryName(s.salary_category_id), () => editCpf(stack)),
-        linkRow(t('公积金分类'), categoryName(s.cpf_category_id), () => editCpf(stack)),
+        linkRow(t('公积金账户'), store.accounts.find((a) => a.id === s.cpf_account_id)?.name ?? '', () =>
+          editCpf(stack),
+        ),
       ]),
-      h('p', { class: 'group-footer' }, t('记工资时填税前金额，系统会自动按比例生成一笔公积金（CPF）支出。')),
+      h(
+        'p',
+        { class: 'group-footer' },
+        t('记工资时填税前金额，系统会自动按比例把公积金（CPF）转到公积金账户，不算支出。'),
+      ),
       ...group(t('这台设备'), [
         linkRow(t('语言'), LANG_NAMES[lang()], pickLanguage),
         linkRow(t('金额自动隐藏'), t('{n} 秒后', { n: revealSeconds() }), () => editReveal(stack)),
       ]),
-      h('p', { class: 'group-footer' }, t('首页金额默认显示成 ****，点小眼睛显示，过这么多秒自动隐藏。')),
+      h(
+        'p',
+        { class: 'group-footer' },
+        t('首页金额默认显示成 ****，点一下金额那块就显示，过这么多秒自动隐藏。'),
+      ),
       ...group('', [
         h('button', { type: 'button', class: 'row row-button danger', onclick: logout }, t('退出登录')),
       ]),
@@ -149,7 +160,7 @@ function editCpf(stack) {
     inputmode: 'decimal',
   });
   const salary = selectField(t('工资分类'), categoryOptions('income'), String(s.salary_category_id));
-  const cpf = selectField(t('公积金分类'), categoryOptions('expense'), String(s.cpf_category_id));
+  const cpf = accountSelect(t('公积金账户'), s.cpf_account_id);
   openSheet({
     title: t('工资与公积金'),
     body: [
@@ -160,7 +171,7 @@ function editCpf(stack) {
       await call('PUT', '/api/settings', {
         cpf_rate_percent: Number(rate.value()),
         salary_category_id: Number(salary.value()),
-        cpf_category_id: Number(cpf.value()),
+        cpf_account_id: Number(cpf.value()),
       });
       toast('已保存');
       stack.refresh();

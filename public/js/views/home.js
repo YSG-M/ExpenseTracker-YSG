@@ -13,54 +13,61 @@ import { homeSumLine } from './home-sum.js';
 import { revealer } from '../ui/reveal.js';
 import { t } from '../i18n.js';
 
+/**
+ * @typedef {{ income_cents: number, expense_cents: number, balance_cents: number, cpf_cents: number }} MonthSummary
+ */
+
+/**
+ * The month card: expense, income and balance (after CPF, D09), the CPF put away, the saved sum.
+ * Tapping the card shows or hides the amounts.
+ * @param {string} month @param {MonthSummary} sum @param {ReturnType<typeof revealer>} reveal @param {Node} sumLine
+ */
+function heroCard(month, sum, reveal, sumLine) {
+  const money = (/** @type {number} */ cents) => formatCents(cents, store.settings.base_currency);
+  return reveal.area(
+    h(
+      'div',
+      { class: 'hero group' },
+      h(
+        'div',
+        { class: 'hero-head' },
+        h('span', { class: 'muted small' }, t('{month} 支出', { month: monthLabel(month) })),
+        reveal.button,
+      ),
+      reveal.text('hero-amount', (show) => show(money(sum.expense_cents))),
+      reveal.text('muted small', (show) =>
+        t('收入 {income} · 结余 {balance}', {
+          income: show(money(sum.income_cents)),
+          balance: show(money(sum.balance_cents)),
+        }),
+      ),
+      sum.cpf_cents > 0
+        ? reveal.text('muted small', (show) =>
+            t('公积金存入 {cpf}（不算支出，结余已扣）', { cpf: show(money(sum.cpf_cents)) }),
+          )
+        : null,
+      sumLine,
+    ),
+  );
+}
+
 /** @type {import('../ui/nav.js').Page} */
 export const homePage = {
   title: t('记账'),
   action: { label: '＋', aria: t('记一笔'), run: (stack) => openEntrySheet({ onChange: stack.refresh }) },
   async render(content, stack) {
-    const month = localToday().slice(0, 7);
+    const today = localToday();
+    const month = today.slice(0, 7);
     const { from, to } = monthRange(month);
-    const cpfId = store.settings.cpf_category_id;
     const reveal = revealer();
-    const [{ totals }, cpf, recent, budgets, sumLine] = await Promise.all([
-      call('GET', `/api/transactions?from=${from}&to=${to}`),
-      call('GET', `/api/transactions?from=${from}&to=${to}&kind=expense&category=${cpfId}`),
+    const [report, recent, budgets, sumLine] = await Promise.all([
+      call('GET', `/api/reports/summary?from=${from}&to=${to}&today=${today}`),
       loadRecent(),
       budgetCards(() => stack.push(budgetsPage)),
       homeSumLine(month, stack, reveal),
     ]);
-    const base = store.settings.base_currency;
-    const out = totals.expense?.cents ?? 0;
-    const inc = totals.income?.cents ?? 0;
-    const cpfOut = cpf.totals.expense?.cents ?? 0;
-    const money = (/** @type {number} */ cents) => formatCents(cents, base);
     content.append(
-      h(
-        'div',
-        { class: 'hero group' },
-        h(
-          'div',
-          { class: 'hero-head' },
-          h('span', { class: 'muted small' }, t('{month} 支出', { month: monthLabel(month) })),
-          reveal.button,
-        ),
-        reveal.text('hero-amount', (show) => show(money(out))),
-        cpfOut > 0
-          ? reveal.text('muted small', (show) =>
-              t('其中公积金 {cpf} · 不含公积金 {rest}', {
-                cpf: show(money(cpfOut)),
-                rest: show(money(out - cpfOut)),
-              }),
-            )
-          : null,
-        reveal.text('muted small', (show) =>
-          t(cpfOut > 0 ? '收入 {income} · 结余 {balance}（已扣公积金）' : '收入 {income} · 结余 {balance}', {
-            income: show(money(inc)),
-            balance: show(money(inc - out)),
-          }),
-        ),
-        sumLine,
-      ),
+      heroCard(month, report.summary, reveal, sumLine),
       h(
         'button',
         {

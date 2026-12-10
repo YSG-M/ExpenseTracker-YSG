@@ -80,12 +80,7 @@ export const categoriesPage = {
 
 /** @param {Category} c @param {Stack} stack @param {Node | null} trailing @param {boolean} [child] */
 function categoryRow(c, stack, trailing, child = false) {
-  const special =
-    c.id === store.settings.salary_category_id
-      ? t('工资')
-      : c.id === store.settings.cpf_category_id
-        ? t('公积金 自动')
-        : '';
+  const special = c.id === store.settings.salary_category_id ? t('工资') : '';
   return h(
     'button',
     { type: 'button', class: `row cell${child ? ' child' : ''}`, onclick: () => editCategory(c, stack) },

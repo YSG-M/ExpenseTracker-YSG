@@ -73,7 +73,7 @@ export function openEntrySheet(opts) {
       h(
         'p',
         { class: 'group-footer' },
-        t('这是工资自动生成的公积金（CPF）记录。改或删工资那笔，它会跟着变。'),
+        t('这是工资自动转到公积金账户的那部分（CPF）。改或删工资那笔，它会跟着变。'),
       ),
     ],
   });
@@ -128,13 +128,12 @@ function openEditor(opts) {
     saveLabel: t('保存'),
     body: [
       kind.el,
-      h('div', { class: 'amount-box' }, display, currency.select),
-      rate.el,
       kindArea,
       ...group('', [date.el, note.el]),
-      pad.el,
       opts.entry ? deleteButton(opts.entry, () => close(), opts.onChange) : null,
     ].filter((x) => x !== null),
+    // Amount and pad stay at the bottom, so a short phone screen never hides them.
+    dock: [h('div', { class: 'amount-box' }, display, currency.select), rate.el, pad.el],
     onSave: () => save(opts, payload(), rate),
     onClose: pad.listen(),
   });
@@ -185,7 +184,7 @@ function categoryFields(
     byId(store.categories, state.category_id)?.kind === kind ? state.category_id : null,
     store.recentCategoryIds,
   );
-  const account = accountSelect('账户', state.account_id);
+  const account = accountSelect(t('账户'), state.account_id);
   const tags = tagPicker(state.tag_ids);
   const people = participantPicker(state.participant_ids);
   account.select.addEventListener('change', () => {

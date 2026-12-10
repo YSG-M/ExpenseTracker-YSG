@@ -34,6 +34,63 @@ function column(
   return svg('path', { d, class: cls });
 }
 
+let chartCount = 0;
+
+/** Index of the first month with any money, so the net line does not crawl along the axis before it. @param {TrendMonth[]} months */
+function firstActive(months) {
+  const i = months.findIndex((m) => m.income_cents || m.expense_cents || m.net_cents);
+  return i === -1 ? months.length : i;
+}
+
+/** Grid lines with labels at max, middle and min, plus the zero axis. */
+function axes(
+  /** @type {SVGElement} */ root,
+  /** @type {number} */ max,
+  /** @type {number} */ min,
+  /** @type {(v: number) => number} */ y,
+) {
+  for (const v of [max, (max + min) / 2, min]) {
+    root.append(
+      svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(v), y2: y(v), class: 'grid' }),
+      svg('text', { x: PAD.left - 6, y: y(v) + 3, 'text-anchor': 'end', class: 'tick' }, compact(v)),
+    );
+  }
+  root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(0), y2: y(0), class: 'axis' }));
+}
+
+/**
+ * The net line from the first active month: soft area to zero, round joins and caps, a dot per
+ * month (the last one filled) so the line reads as data points rather than a stray stroke.
+ * @param {SVGElement} root @param {[number, number][]} pts @param {number} y0
+ */
+function netLine(root, pts, y0) {
+  if (!pts.length) return;
+  const id = `trend-net-${++chartCount}`;
+  const gradient = svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+  gradient.append(
+    svg('stop', { offset: '0%', class: 'net-stop-top' }),
+    svg('stop', { offset: '100%', class: 'net-stop-bottom' }),
+  );
+  const defs = svg('defs');
+  defs.append(gradient);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+  const [firstX] = pts[0];
+  const [lastX] = pts[pts.length - 1];
+  root.append(
+    defs,
+    svg('path', { d: `${line} L${lastX},${y0} L${firstX},${y0} Z`, fill: `url(#${id})`, class: 'net-area' }),
+    svg('path', { d: line, class: 'net' }),
+    ...pts.map(([x, y], i) =>
+      svg('circle', {
+        cx: x,
+        cy: y,
+        r: i === pts.length - 1 ? 3.5 : 2.5,
+        class: i === pts.length - 1 ? 'net-dot last' : 'net-dot',
+      }),
+    ),
+  );
+}
+
 /**
  * @param {TrendMonth[]} months @param {(cents: number) => string} fmt
  * @returns {HTMLElement}
@@ -45,26 +102,16 @@ export function trendChart(months, fmt) {
   const plotH = H - PAD.top - PAD.bottom;
   const y = (/** @type {number} */ v) => PAD.top + ((max - v) / (max - min)) * plotH;
   const slot = (W - PAD.left - PAD.right) / months.length;
-  const barW = Math.max(Math.min((slot - 6) / 2, 10), 2);
+  const barW = Math.max(Math.min((slot - 8) / 2, 12), 2);
   const root = svg('svg', {
     viewBox: `0 0 ${W} ${H}`,
     class: 'trend',
     role: 'img',
     'aria-label': t('近几个月收入和支出'),
   });
+  axes(root, max, min, y);
 
-  for (const v of [max, (max + min) / 2, min]) {
-    root.append(
-      svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' }),
-    );
-    root.append(
-      svg('text', { x: PAD.left - 4, y: y(v) + 3, 'text-anchor': 'end', class: 'tick' }, compact(v)),
-    );
-  }
-  if (min < 0)
-    root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(0), y2: y(0), class: 'axis' }));
-
-  const points = months.map((m, i) => {
+  const hits = months.map((m, i) => {
     const x0 = PAD.left + i * slot + (slot - (barW * 2 + 2)) / 2;
     root.append(
       column(x0, barW, y(m.income_cents), y(0), 'col income'),
@@ -86,10 +133,15 @@ export function trendChart(months, fmt) {
       t('支出 {amount}', { amount: fmt(m.expense_cents) }),
       t('结余 {amount}', { amount: fmt(m.net_cents) }),
     ]);
-    root.append(hit);
-    return `${PAD.left + (i + 0.5) * slot},${y(m.net_cents)}`;
+    return hit;
   });
-  root.insertBefore(svg('polyline', { points: points.join(' '), class: 'net' }), root.querySelector('.hit'));
+  const from = firstActive(months);
+  netLine(
+    root,
+    months.slice(from).map((m, i) => [PAD.left + (from + i + 0.5) * slot, y(m.net_cents)]),
+    y(0),
+  );
+  root.append(...hits);
 
   return h('div', { class: 'trend-wrap' }, legend(), root, table(months, fmt));
 }

@@ -21,7 +21,8 @@ test('#1 first run has default accounts, categories and settings', async () => {
   assert.equal(settings.base_currency, 'SGD');
   assert.equal(settings.cpf_rate, 0.2);
   assert.equal(cats.find((c) => c.id === settings.salary_category_id).name, '工资');
-  assert.equal(cats.find((c) => c.id === settings.cpf_category_id).name, 'CPF');
+  assert.equal(accounts.find((a) => a.id === settings.cpf_account_id).name, 'CPF');
+  assert.equal(settings.cpf_category_id, undefined);
   assert.equal(base_locked, false);
 });
 
@@ -77,11 +78,17 @@ test('#8 merge moves entries and budget links, then archives the source', async 
   assert.equal(cats.find((c) => c.id === 9).archived, true);
 });
 
-test('protected categories cannot be archived; restore works', async () => {
+test('protected categories and the CPF account cannot be archived; restore works', async () => {
   const { call } = await createClient();
   const { settings } = (await call('GET', '/api/settings')).body;
-  const res = await call('POST', `/api/categories/${settings.cpf_category_id}/archive`, { archived: true });
+  const res = await call('POST', `/api/categories/${settings.salary_category_id}/archive`, {
+    archived: true,
+  });
   assert.equal(res.status, 400);
+  const cpf = `/api/accounts/${settings.cpf_account_id}`;
+  assert.match((await call('POST', `${cpf}/archive`, { archived: true })).body.error, /公积金账户/);
+  assert.equal((await call('DELETE', cpf)).status, 400);
+  assert.equal((await call('POST', '/api/accounts/1/archive', { archived: true })).status, 200);
   assert.equal((await call('POST', '/api/categories/11/archive', { archived: true })).status, 200);
   assert.equal((await call('POST', '/api/categories/11/archive', { archived: false })).status, 200);
 });
@@ -130,7 +137,7 @@ test('accounts: create in CNY, currency locked after an entry, duplicate names r
   assert.match(locked.body.error, /不能改币种/);
 });
 
-test('settings: change CPF rate and categories; base currency locked once entries exist', async () => {
+test('settings: change CPF rate, salary category and CPF account; base currency locked once entries exist', async () => {
   const { call, db } = await createClient();
   const r = await call('PUT', '/api/settings', { cpf_rate_percent: 17, base_currency: 'CNY' });
   assert.equal(r.body.settings.cpf_rate, 0.17);
@@ -139,7 +146,9 @@ test('settings: change CPF rate and categories; base currency locked once entrie
   const locked = await call('PUT', '/api/settings', { base_currency: 'SGD' });
   assert.equal(locked.status, 400);
   assert.equal((await call('GET', '/api/settings')).body.base_locked, true);
-  assert.equal((await call('PUT', '/api/settings', { cpf_category_id: 1 })).status, 200);
+  assert.equal((await call('PUT', '/api/settings', { cpf_account_id: 2 })).status, 200);
+  assert.equal((await call('GET', '/api/settings')).body.settings.cpf_account_id, 2);
+  assert.equal((await call('PUT', '/api/settings', { cpf_account_id: 99 })).status, 400);
   assert.equal((await call('PUT', '/api/settings', { salary_category_id: 1 })).status, 400);
 });
 

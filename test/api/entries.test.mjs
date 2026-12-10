@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createClient, insertRate } from '../helpers/api.mjs';
 
 // Default data (migration 0002): accounts 1 现金, 2 银行卡, 3 CPF; category 1 餐饮, 2 交通, 5 住房,
-// 13 CPF (expense), 14 工资 (income).
+// 13 CPF (expense, an ordinary category since D09), 14 工资 (income); settings.cpf_account_id = 3.
 const expense = (o = {}) => ({
   kind: 'expense',
   account_id: 1,
@@ -29,16 +30,54 @@ test('#2 expense is stored with base and account amounts', async () => {
   assert.equal((await balances(call)).balances[1], -1250);
 });
 
-test('#3 salary S$5,000 creates a CPF expense of S$1,000; bank balance +4,000', async () => {
+test('#3 salary S$5,000 moves S$1,000 to the CPF account; bank +4,000, CPF +1,000, no expense', async () => {
   const { call } = await createClient();
   const res = await call('POST', '/api/transactions', salary());
   assert.equal(res.body.cpf_added, true);
   const { entries, totals } = (await call('GET', month)).body;
   const cpf = entries.find((x) => x.linked_id === res.body.entry.id);
-  assert.deepEqual([cpf.kind, cpf.amount_cents, cpf.category_id, cpf.account_id], ['expense', 100000, 13, 2]);
-  assert.equal((await balances(call)).balances[2], 400000);
+  assert.deepEqual(
+    [cpf.kind, cpf.amount_cents, cpf.category_id, cpf.account_id, cpf.to_account_id, cpf.to_amount_cents],
+    ['transfer', 100000, null, 2, 3, 100000],
+  );
+  const b = (await balances(call)).balances;
+  assert.deepEqual([b[2], b[3]], [400000, 100000]);
   assert.equal(totals.income.cents, 500000);
-  assert.equal(totals.expense.cents, 100000);
+  assert.equal(totals.expense, undefined);
+});
+
+test('#3b a CPF account in another currency gets the converted amount', async () => {
+  const { call, db } = await createClient();
+  insertRate(db, { date: '2026-12-05', quote: 'USD', rate: 0.8 });
+  const usd = (await call('POST', '/api/accounts', { name: 'CPF USD', type: 'cpf', currency: 'USD' })).body
+    .account;
+  assert.equal((await call('PUT', '/api/settings', { cpf_account_id: usd.id })).status, 200);
+  const id = (await call('POST', '/api/transactions', salary())).body.entry.id;
+  const twin = db.sqlite.prepare('SELECT * FROM transactions WHERE linked_id = ?').get(id);
+  assert.deepEqual([twin.to_account_id, twin.to_amount_cents], [usd.id, 80000]);
+});
+
+test('#3c migration 0007 turns an old CPF expense into a transfer to the CPF account', async () => {
+  const { call, db } = await createClient();
+  const id = (await call('POST', '/api/transactions', salary())).body.entry.id;
+  // Put the twin back the way it was stored before D09, with the salary's participant.
+  db.sqlite.exec(
+    `UPDATE transactions SET kind = 'expense', category_id = 13, to_account_id = NULL, to_amount_cents = NULL WHERE linked_id = ${id};
+     INSERT INTO participants (name, icon, color, sort, created_at) VALUES ('迁移测试', '', '', 9, 0);
+     INSERT INTO transaction_participants SELECT id, (SELECT MAX(id) FROM participants) FROM transactions WHERE linked_id = ${id};
+     INSERT INTO settings (key, value) VALUES ('cpf_category_id', '13');`,
+  );
+  db.sqlite.exec(readFileSync(new URL('../../migrations/0007_cpf_transfer.sql', import.meta.url), 'utf8'));
+  const twin = db.sqlite.prepare('SELECT * FROM transactions WHERE linked_id = ?').get(id);
+  assert.deepEqual(
+    [twin.kind, twin.category_id, twin.to_account_id, twin.to_amount_cents],
+    ['transfer', null, 3, 100000],
+  );
+  const links = db.sqlite.prepare('SELECT COUNT(*) n FROM transaction_participants WHERE transaction_id = ?');
+  assert.equal(links.get(twin.id).n, 0);
+  const { settings } = (await call('GET', '/api/settings')).body;
+  assert.deepEqual([settings.cpf_account_id, settings.cpf_category_id], [3, undefined]);
+  assert.equal((await balances(call)).balances[3], 100000);
 });
 
 test('#4 editing the salary updates CPF; changing category removes it; deleting removes both', async () => {

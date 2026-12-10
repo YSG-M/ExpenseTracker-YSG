@@ -8,7 +8,7 @@ import { displayName } from '../shared/presets.js';
  * @typedef {{ id: number, name: string, type: string, currency: string, opening_cents: number, icon: string, color: string, sort: number, archived: boolean, used?: boolean, preset_key?: string | null, stored_name?: string }} Account
  * @typedef {{ id: number, name: string, color: string, archived: boolean, used?: boolean }} Tag
  * @typedef {{ id: number, name: string, icon: string, color: string, sort: number, archived: boolean, used?: boolean, preset_key?: string | null, stored_name?: string }} Participant
- * @typedef {{ base_currency: string, cpf_rate: number, salary_category_id: number, cpf_category_id: number }} Settings
+ * @typedef {{ base_currency: string, cpf_rate: number, salary_category_id: number, cpf_account_id: number }} Settings
  */
 
 export const store = {
@@ -20,7 +20,7 @@ export const store = {
     base_currency: 'SGD',
     cpf_rate: 0.2,
     salary_category_id: 0,
-    cpf_category_id: 0,
+    cpf_account_id: 0,
   },
   baseLocked: false,
   /** @type {number[]} most-used categories, recent first */ recentCategoryIds: [],

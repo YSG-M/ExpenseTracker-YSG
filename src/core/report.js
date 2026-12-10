@@ -52,7 +52,7 @@ export function cleanTrend(p) {
 export function summarize(t, { from, to, today }) {
   const last = today < to ? today : to;
   const days = last < from ? 0 : daysBetween(from, last);
-  const balance = t.income - t.expense;
+  const balance = t.income - t.expense - t.cpf; // CPF is not in hand (D09)
   return {
     income_cents: t.income,
     expense_cents: t.expense,
@@ -104,6 +104,6 @@ export function trend(rows, end, months) {
       rows.find((r) => r.month === month && r.kind === kind)?.cents ?? 0;
     const income = get('income');
     const expense = get('expense');
-    return { month, income_cents: income, expense_cents: expense, net_cents: income - expense };
+    return { month, income_cents: income, expense_cents: expense, net_cents: income - expense - get('cpf') };
   });
 }

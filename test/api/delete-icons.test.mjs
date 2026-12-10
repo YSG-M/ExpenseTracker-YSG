@@ -65,7 +65,7 @@ test('D3 a category with an archived child, in a setting or in the home sum is u
   await call('PUT', '/api/home-sum', { name: '自选', category_ids: [solo.id] });
   assert.equal((await call('DELETE', `/api/categories/${solo.id}`)).status, 409);
   const settings = (await call('GET', '/api/settings')).body.settings;
-  assert.equal((await call('DELETE', `/api/categories/${settings.cpf_category_id}`)).status, 409);
+  assert.equal((await call('DELETE', `/api/categories/${settings.salary_category_id}`)).status, 409);
   assert.equal((await call('DELETE', `/api/categories/${child.id}`)).status, 200);
 });
 

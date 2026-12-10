@@ -33,10 +33,11 @@ years of history. Tiny data (see §6b).
 6. **Currencies**: base currency (setting, default SGD). Any entry can be in another currency; the
    base amount is fixed with that day's rate. Rates update automatically once a day (D03), and can
    be set by hand when the source has none.
-7. **Salary and CPF** (D04): salary is entered as the gross amount (before CPF) in the 工资
-   category. Saving it automatically creates a linked CPF entry of 20% of the gross (rate in
-   settings) in the CPF category, same account and date. Editing or deleting the salary updates or
-   removes the CPF entry; the CPF entry is not edited on its own.
+7. **Salary and CPF** (D04, D09): salary is entered as the gross amount (before CPF) in the 工资
+   category. Saving it automatically creates a linked transfer of 20% of the gross (rate in
+   settings) from the salary's account to the CPF account (a setting), same date. CPF is not an
+   expense; balance = income − expense − CPF. Editing or deleting the salary updates or removes the
+   CPF transfer; it is not edited on its own.
 8. **Budgets**: the user creates budgets (name, monthly amount, the categories it covers, e.g.
    "生活费" = 餐饮 + 交通 + 日用). Calendar month from the 1st. A month can override the amount.
    Home shows remaining, % used, "每天还能花", warning at 80% and 100%.
@@ -45,7 +46,7 @@ years of history. Tiny data (see §6b).
    - Expense by tag (bars); by account
    - Trend: monthly income and expense for the last 12 months (bars + net line)
    - Budget vs actual per month and per budget
-   - Summary: income, expense, balance, savings rate, daily average, top 5 entries, CPF total
+   - Summary: income, expense, balance (after CPF), savings rate, daily average, top 5 entries, CPF total
 10. **Export / backup**: CSV export (any range), full JSON backup and restore.
 11. **Look and feel**: iOS style, light/dark, PWA (home-screen icon, full screen), Chinese UI.
 
@@ -72,7 +73,7 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 | `src/http.js` | `json()`, `HttpError`, body reading with size limit | — | — |
 | `src/config.js` | read and validate env once (secrets, names) | — | everything else |
 | `src/api/` (`transactions`, `categories`, `tags`, `accounts`, `budgets`, `reports`, `fx`, `settings`, `backup`, `auth`) | HTTP handlers: parse + validate, call core/db, shape JSON | `core/`, `db/`, `http.js` | other `api/` files |
-| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`, `report`, `csv` (Excel CSV, formula-injection guard), `backup` (backup format + validation, v2 with participants), `participants`, `home-sum` (首页自选支出: setting + sum)) | pure rules: input checks, category tree/merge/archive rules, CPF split, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
+| `src/core/` (built: `validate`, `categories`, `accounts`, `tags`, `settings`, `entries`, `salary`, `fx`, `balance`, `budget`, `report`, `csv` (Excel CSV, formula-injection guard), `backup` (backup format + validation, v4; `backup-cpf` upgrades pre-D09 files), `participants`, `home-sum` (首页自选支出: setting + sum)) | pure rules: input checks, category tree/merge/archive rules, CPF transfer, budget progress, currency conversion, report shaping, CSV | `public/shared/` | `api/`, `db/`, `adapters/`, Workers APIs |
 | `public/shared/` (`money.js`, `period.js`, `currencies.js`, `i18n.js` + `i18n-en.js`, `presets.js`) | pure code the browser and the Worker both need: cents parse/format, month/range math, supported currency list, translation (Chinese text is the key, English table) and the names of built-in rows per language | nothing | everything |
 | `src/db/` (`catalog.js` shared insert/update/archive/reorder for accounts, categories, tags, participants, plus `used` flags and delete-if-unused (what counts as a use is one SQL list there); one repo per table incl. `transactions.js` (entry + tags + CPF twin in one batch, list filters) `fx.js` (rate lookup) `budgets.js` (definitions, month overrides, expense per category) and `reports.js` (period totals, by category / tag / account, top 5, monthly totals), `backup.js` (dump / replace all tables in one batch)) | all SQL, bound parameters (table names only from a fixed list); rows ↔ plain objects | `core/` | `api/` |
 | `src/adapters/frankfurter.js` | the exchange-rate HTTP client (timeout, response validation) | — | `api/`, `db/` |
@@ -112,7 +113,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
 | `js/views/placeholder.js` | tabs not built yet |
 | `js/charts/` (`svg.js`, `tooltip.js`, `donut.js`, `hbars.js`, `trend.js`, `ring.js`) | hand-written SVG/HTML charts, no library. Series colours are CSS variables in `base.css` (`--series-income`, `--series-expense`, `--series-bar`), checked with the dataviz palette validator; every chart also shows its numbers as text (list, labels or table) |
-| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`, `reveal.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker, amounts hidden behind an eye button (delay per device) |
+| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`, `reveal.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet (optional fixed bottom dock, used by the entry sheet's amount + pad) + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker, amounts hidden until the eye or its card is tapped (delay per device) |
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;
@@ -158,7 +159,7 @@ holiday, future) uses the latest earlier rate; none at all → the user is asked
 ### 6a. Data model (D1 / SQLite)
 Money is **integer cents** in the entry's currency. Dates are the local calendar day `YYYY-MM-DD`.
 ```
-settings      key PK, value          -- base_currency, cpf_rate (0.20), salary_category_id, cpf_category_id
+settings      key PK, value          -- base_currency, cpf_rate (0.20), salary_category_id, cpf_account_id (D09)
 accounts      id, name, type('cash'|'bank'|'credit'|'cpf'|'other'), currency, opening_cents,
               icon, color, sort, archived, created_at
 categories    id, kind('expense'|'income'), parent_id NULL, name, icon, color, sort, archived, created_at
@@ -167,7 +168,7 @@ transactions  id, kind('expense'|'income'|'transfer'), account_id, amount_cents 
               fx_rate (entry currency → base), base_cents, account_cents (what the account itself
               gained/lost, in the account's currency; D07), occurred_on, category_id NULL (transfer),
               to_account_id NULL, to_amount_cents NULL (transfer only), note,
-              linked_id NULL (CPF entry → its salary), created_at, updated_at, deleted_at NULL
+              linked_id NULL (CPF transfer → its salary), created_at, updated_at, deleted_at NULL
               INDEX (deleted_at, occurred_on), INDEX (category_id, occurred_on),
               INDEX (account_id, occurred_on), INDEX (linked_id)
 transaction_tags  transaction_id, tag_id, PK(both), INDEX(tag_id)
@@ -286,3 +287,17 @@ Tests use Node's built-in `node:test` and `node:sqlite` (Node 24, no dependency)
 - Choice: gettext style. The Chinese text stays in the code inside `t()` and is the key into one English table shared by the page and the Worker (`public/shared/i18n-en.js`). The server keeps Chinese error keys and translates when it builds the response, using `X-Lang`. Built-in rows carry `preset_key` (migration 0006); a rename clears it. Switching language reloads the page.
 - Rejected: symbolic keys such as `home.title` (every string would move to a table, so the diff could not be reviewed); a server-side language setting (the login page could not use it); translating user-typed names.
 - Consequences: a new Chinese text without an English entry fails `npm run check`. Text built from pieces must use `{params}`. Backup format v3 carries `preset_key`, and older files still restore.
+
+### D09 2026-12-10 CPF is a transfer to the CPF account, not an expense
+- Context: the employer pays CPF straight out of the salary; the money is the user's own savings, not
+  spending, and showing it as a cash expense ("CPF（自动）· 现金") was wrong (user, 2026-12-10).
+- Choice (user): the automatic CPF row of a salary (D04) is a `transfer` from the salary's account
+  to the account in setting `cpf_account_id` (default: the CPF-type account). Reports and home count
+  it as CPF, not expense; balance and savings rate are after CPF (user choice "结余不含公积金").
+  Migration 0007 converts existing rows and drops `cpf_category_id`; backup format v4, older files are
+  upgraded on restore by `core/backup-cpf.js` (twin of 0007). The CPF account cannot be archived or
+  deleted while the setting points at it. The old CPF expense category becomes ordinary.
+- Rejected: keep the expense and hide the account name (smallest change, but CPF would still count as
+  spending and the CPF account balance would stay empty); count income as net pay (hides gross salary).
+- Consequences: the CPF account balance shows the CPF saved; budgets that held the CPF category no
+  longer see CPF; a twin transfer has no participants or tags.

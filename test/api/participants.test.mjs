@@ -69,7 +69,7 @@ test('P2 entry keeps its participants; editing replaces them; unknown id is refu
   assert.deepEqual(transfer.body.entry.participant_ids, []);
 });
 
-test('P3 the CPF entry has the salary participants, also after an edit and gone with the salary', async () => {
+test('P3 the CPF transfer has no participants (D09), also after an edit, and goes with the salary', async () => {
   const { call, db } = await createClient();
   const { me, wife } = await twoPeople(call);
   const salary = { kind: 'income', category_id: 14, account_id: 2, amount: '5000', participant_ids: [me] };
@@ -81,9 +81,9 @@ test('P3 the CPF entry has the salary participants, also after an edit and gone 
       )
       .all(id)
       .map((r) => r.p);
-  assert.deepEqual(twinPeople(), [me]);
+  assert.deepEqual(twinPeople(), []);
   await call('PUT', `/api/transactions/${id}`, entry({ ...salary, participant_ids: [wife] }));
-  assert.deepEqual(twinPeople(), [wife]);
+  assert.deepEqual(twinPeople(), []);
   // salary → bonus: the twin and its participant rows go away together
   const res = await call('PUT', `/api/transactions/${id}`, entry({ ...salary, category_id: 15 }));
   assert.equal(res.status, 200);
@@ -115,7 +115,7 @@ test('P7 backup v2 keeps participants; a version-1 backup still restores', async
   const { wife } = await twoPeople(a.call);
   await a.call('POST', '/api/transactions', entry({ participant_ids: [wife] }));
   const file = (await a.call('GET', '/api/backup')).body;
-  assert.equal(file.version, 3);
+  assert.equal(file.version, 4);
   const b = await createClient();
   assert.equal((await b.call('POST', '/api/backup/restore', file)).status, 200);
   const list = (await b.call('GET', '/api/transactions?from=2026-12-01&to=2026-12-31')).body.entries;

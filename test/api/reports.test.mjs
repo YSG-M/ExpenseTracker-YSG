@@ -35,9 +35,10 @@ test('#11 #12 month report: totals equal the entries, tags count under each tag,
   });
   await call('POST', '/api/transactions', entry({ amount: '999', occurred_on: '2026-11-30' })); // other month
   const r = (await call('GET', '/api/reports/summary?from=2026-12-01&to=2026-12-31&today=2026-12-08')).body;
-  assert.equal(r.summary.expense_cents, 3000 + 1000 + 6000 + 100000); // incl. automatic CPF
+  assert.equal(r.summary.expense_cents, 3000 + 1000 + 6000); // CPF is a transfer, not an expense (D09)
   assert.equal(r.summary.income_cents, 500000);
   assert.equal(r.summary.cpf_cents, 100000);
+  assert.equal(r.summary.balance_cents, 500000 - 10000 - 100000);
   const sumCats = r.categories.reduce((s, c) => s + c.cents, 0);
   assert.equal(sumCats, r.summary.expense_cents);
   assert.ok(Math.abs(r.categories.reduce((s, c) => s + c.percent, 0) - 100) < 0.3);
@@ -50,9 +51,9 @@ test('#11 #12 month report: totals equal the entries, tags count under each tag,
       [b, 3000],
     ].sort(),
   );
-  assert.deepEqual(r.accounts.find((x) => x.account_id === 2).cents, 106000);
-  assert.equal(r.top[0].amount_cents, 100000);
-  assert.equal(r.top.length, 4);
+  assert.deepEqual(r.accounts.find((x) => x.account_id === 2).cents, 6000);
+  assert.equal(r.top[0].amount_cents, 6000);
+  assert.equal(r.top.length, 3);
 });
 
 test('trend returns 12 months with income and expense', async () => {

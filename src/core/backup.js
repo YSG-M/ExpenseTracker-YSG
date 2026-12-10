@@ -2,8 +2,9 @@
 // Column specs mirror migrations/: i = integer, I = integer or null, r = number, t = text, T = text or null.
 
 import { ValidationError } from './validate.js';
+import { upgradeCpf } from './backup-cpf.js';
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 /** Tables added after version 1; a version-1 file restores them empty. */
 const ADDED_IN_V2 = ['participants', 'transaction_participants'];
 /** Tables that got preset_key in version 3; older files restore it as null. */
@@ -89,7 +90,7 @@ const CHECK = {
 /** Throws Error('...') naming the first problem. Returns the tables in insert order. @param {unknown} data */
 export function validateBackup(data) {
   const obj = /** @type {Record<string, any>} */ (data && typeof data === 'object' ? data : {});
-  if (obj.app !== 'ledger' || ![1, 2, BACKUP_VERSION].includes(obj.version))
+  if (obj.app !== 'ledger' || ![1, 2, 3, BACKUP_VERSION].includes(obj.version))
     throw new ValidationError('不是这个 App 的备份文件');
   if (!obj.tables || typeof obj.tables !== 'object') throw new ValidationError('缺少数据');
   /** @type {Record<string, Record<string, unknown>[]>} */
@@ -99,7 +100,8 @@ export function validateBackup(data) {
     if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw new ValidationError('{table} 不对', { table });
     out[table] = rows.map((row, i) => checkRow(table, spec, row, i));
   }
-  return sortForInsert(out);
+  // Version 4 (D09): CPF rows are transfers to the CPF account.
+  return sortForInsert(obj.version < 4 ? upgradeCpf(out) : out);
 }
 
 /** A table's rows; a version-1 file may lack the tables added later. @param {Record<string, any>} obj @param {string} table */

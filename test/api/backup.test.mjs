@@ -131,7 +131,12 @@ test('#14 CSV: BOM, Chinese header, formula injection neutralised, transfers mar
   assert.ok(lines.some((l) => l.includes(`"'=SUM(A1) ""quote"""`)));
   assert.ok(lines.some((l) => l.includes('"餐饮","夜宵"')));
   assert.ok(lines.some((l) => l.includes('"转账"') && l.includes('银行卡 → 现金')));
-  assert.ok(lines.some((l) => l.includes('"CPF（自动）"') && l.includes(',-1000,')));
+  // D09: the CPF part is a transfer to the CPF account, not an expense
+  assert.ok(
+    lines.some(
+      (l) => l.includes('"转账"') && l.includes('银行卡 → 公积金",1000,') && l.includes('CPF（自动）'),
+    ),
+  );
   assert.equal(lines.length, 1 + 5); // 2 expenses, salary, CPF, transfer
 });
 
@@ -140,4 +145,44 @@ test('csv cell quoting', () => {
   assert.equal(cell('+1'), `"'+1"`);
   assert.equal(cell('@x'), `"'@x"`);
   assert.equal(cell(-12.5), '-12.5');
+});
+
+test('B4 a version-3 backup with CPF expenses restores them as transfers to the CPF account (D09)', async () => {
+  const a = await createClient();
+  const salary = {
+    kind: 'income',
+    account_id: 2,
+    amount: '5000',
+    currency: 'SGD',
+    occurred_on: '2026-12-05',
+  };
+  const id = (await a.call('POST', '/api/transactions', { ...salary, category_id: 14 })).body.entry.id;
+  const file = (await a.call('GET', '/api/backup')).body;
+  // Rewrite the file the way version 3 stored it, and drop the CPF account to test that one is made.
+  const old = (row) =>
+    row.linked_id === id
+      ? { ...row, kind: 'expense', category_id: 13, to_account_id: null, to_amount_cents: null }
+      : row;
+  const tables = {
+    ...file.tables,
+    settings: [
+      ...file.tables.settings.filter((s) => s.key !== 'cpf_account_id'),
+      { key: 'cpf_category_id', value: '13' },
+    ],
+    accounts: file.tables.accounts.filter((x) => x.type !== 'cpf'),
+    transactions: file.tables.transactions.map(old),
+  };
+  const b = await createClient();
+  const r = await b.call('POST', '/api/backup/restore', { ...file, version: 3, tables });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const { settings } = (await b.call('GET', '/api/settings')).body;
+  const cpf = (await b.call('GET', '/api/accounts')).body.accounts.find(
+    (x) => x.id === settings.cpf_account_id,
+  );
+  assert.deepEqual([cpf.type, cpf.currency], ['cpf', 'SGD']);
+  const twin = b.db.sqlite.prepare('SELECT * FROM transactions WHERE linked_id = ?').get(id);
+  assert.deepEqual(
+    [twin.kind, twin.category_id, twin.to_account_id, twin.to_amount_cents],
+    ['transfer', null, cpf.id, 100000],
+  );
 });

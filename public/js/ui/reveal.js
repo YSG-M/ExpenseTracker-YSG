@@ -1,4 +1,4 @@
-// Amounts that stay hidden (****) until the eye is tapped, and hide again after a number of
+// Amounts that stay hidden (****) until the eye (or its area) is tapped, and hide again after a number of
 // seconds set in Settings. The number is kept per device, like the language.
 import { h } from './dom.js';
 import { t } from '../i18n.js';
@@ -58,15 +58,28 @@ export function revealer() {
     shown = false;
     draw();
   };
-  button.addEventListener('click', () => {
+  const toggle = () => {
     if (shown) return hide();
     shown = true;
     draw();
     timer = setTimeout(hide, revealSeconds() * 1000);
-  });
+  };
+  button.addEventListener('click', toggle);
   draw();
   return {
     button,
+    /**
+     * Makes a whole area toggle the amounts. Taps on buttons inside it (the eye, links) keep
+     * their own action.
+     * @param {HTMLElement} area
+     */
+    area(area) {
+      area.classList.add('reveal-area');
+      area.addEventListener('click', (e) => {
+        if (!(/** @type {Element} */ (e.target).closest('button, a'))) toggle();
+      });
+      return area;
+    },
     /** @param {string} cls @param {(show: (amount: string) => string) => string} build */
     text(cls, build) {
       const el = h('span', { class: cls }, build(show));

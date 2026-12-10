@@ -3,7 +3,7 @@ import { json, readJson, found, HttpError } from '../http.js';
 import * as v from '../core/validate.js';
 import { cleanEntry, checkEntry, cleanFilter, MAX_LIST } from '../core/entries.js';
 import { crossConvert, cleanManualRate, MISSING_RATE } from '../core/fx.js';
-import { cpfTwin } from '../core/salary.js';
+import { cpfTwin, isSalary } from '../core/salary.js';
 import { parseSettings } from '../core/settings.js';
 import { convertCents } from '../../public/shared/money.js';
 import { getRow } from '../db/catalog.js';
@@ -82,7 +82,25 @@ async function prepare(db, input, before) {
   }
   const row = await price(db, settings, e, /** @type {Account} */ (account));
   const links = { tag_ids: e.tag_ids, participant_ids: e.participant_ids };
-  return { row, links, twin: cpfTwin(row, settings) };
+  return {
+    row,
+    links,
+    twin: isSalary(row, settings) ? cpfTwin(row, settings, await cpfAccount(db, settings, row)) : null,
+  };
+}
+
+/**
+ * The CPF account with its rate on the entry's day (needed only when its currency differs).
+ * @param {D1Database} db @param {Settings} settings @param {{ currency: string, occurred_on: string }} row
+ */
+async function cpfAccount(db, settings, row) {
+  const account = /** @type {Account | null} */ (await getRow(db, 'accounts', settings.cpf_account_id));
+  if (!account || account.archived) throw new v.ValidationError('先在设置里选一个公积金账户');
+  const toBase =
+    account.currency === row.currency
+      ? 1
+      : await requireRate(db, settings.base_currency, account.currency, row.occurred_on);
+  return { id: account.id, currency: account.currency, to_base: toBase };
 }
 
 /** @param {D1Database} db @param {number} id */

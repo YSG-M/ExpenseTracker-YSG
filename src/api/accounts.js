@@ -50,10 +50,18 @@ export async function update({ request, config, params }) {
   return json({ account: await updateRow(config.db, 'accounts', before.id, input) });
 }
 
+/** Salaries transfer their CPF part to this account, so it must stay usable. @param {import('../config.js').D1Database} db @param {number} id */
+async function refuseIfCpfAccount(db, id) {
+  if (parseSettings(await readSettings(db)).cpf_account_id === id)
+    throw new v.ValidationError('公积金账户不能停用或删除，先在设置里换一个');
+}
+
 /** Body { archived: boolean }. @param {Ctx} ctx */
 export async function archive({ request, config, params }) {
   const account = found(await getRow(config.db, 'accounts', params.id), '账户');
-  await setArchived(config.db, 'accounts', account.id, v.bool((await readJson(request)).archived, '归档'));
+  const archived = v.bool((await readJson(request)).archived, '归档');
+  if (archived) await refuseIfCpfAccount(config.db, account.id);
+  await setArchived(config.db, 'accounts', account.id, archived);
   return json({ ok: true });
 }
 
@@ -78,5 +86,6 @@ export async function balances({ config }) {
 
 /** @param {Ctx} ctx */
 export async function remove({ config, params }) {
+  await refuseIfCpfAccount(config.db, params.id);
   return deleted(await deleteIfUnused(config.db, 'accounts', params.id), '账户');
 }

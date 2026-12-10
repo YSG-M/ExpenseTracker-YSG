@@ -13,7 +13,7 @@ export async function summary({ url, config }) {
   const period = cleanPeriod(url.searchParams);
   const settings = parseSettings(await readSettings(config.db));
   const [data, categories] = await Promise.all([
-    periodReport(config.db, period.from, period.to, settings.cpf_category_id),
+    periodReport(config.db, period.from, period.to),
     listCategories(config.db),
   ]);
   return json({

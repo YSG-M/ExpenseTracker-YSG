@@ -311,6 +311,34 @@ body {
 .sheet-body {
   padding: 0 16px;
 }
+/* A docked sheet: the body scrolls between the header and a fixed bottom area. */
+.sheet.docked {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.sheet.docked .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
+}
+.sheet-dock {
+  flex: none;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 10px);
+  border-top: 0.5px solid var(--sep);
+  background: var(--bg);
+}
+/* No empty line reserved above the amount; a save error still shows here, next to the pad. */
+.sheet-dock .error-text {
+  margin: 6px 4px 0;
+}
+.sheet-dock .error-text:empty {
+  display: none;
+}
 
 /* ---------- Toast ---------- */
 .toast {

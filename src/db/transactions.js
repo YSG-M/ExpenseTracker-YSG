@@ -81,8 +81,8 @@ function linkStatements(db, id, links) {
   ];
 }
 
-/** The CPF twin has no tags but the same participants as its salary. @param {Links} links @returns {Links} */
-const twinLinks = (links) => ({ tag_ids: [], participant_ids: links.participant_ids });
+/** The CPF twin is a transfer to my own account: no tags, no participants (D09). @returns {Links} */
+const twinLinks = () => ({ tag_ids: [], participant_ids: [] });
 
 /**
  * Inserts an entry with explicit ids (read just before), its links and its twin in one batch.
@@ -96,7 +96,7 @@ export async function insertEntry(db, row, links, twin, now = Date.now()) {
   if (twin)
     statements.push(
       insertStatement(db, id + 1, { ...twin, linked_id: id }, now),
-      ...linkStatements(db, id + 1, twinLinks(links)),
+      ...linkStatements(db, id + 1, twinLinks()),
     );
   await db.batch(statements);
   return id;
@@ -115,7 +115,7 @@ export async function updateEntry(db, id, { row, links, twin, oldTwin }, now = D
     const write = oldTwin ? updateStatement : insertStatement;
     statements.push(
       write(db, twinId, { ...twin, linked_id: id }, now),
-      ...linkStatements(db, twinId, twinLinks(links)),
+      ...linkStatements(db, twinId, twinLinks()),
     );
   } else if (oldTwin) {
     const noLinks = { tag_ids: [], participant_ids: [] };

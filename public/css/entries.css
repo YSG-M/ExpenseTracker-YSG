@@ -96,10 +96,10 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin: 14px 4px 2px;
+  margin: 8px 4px 0;
 }
 .amount-display {
-  font-size: 40px;
+  font-size: 34px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -200,12 +200,12 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  margin-top: 14px;
+  margin-top: 6px;
 }
 .numpad button {
   border: 0;
   border-radius: 10px;
-  height: 48px;
+  height: 44px;
   font-size: 22px;
   font-weight: 500;
   background: var(--card);
@@ -272,6 +272,11 @@
   padding: 6px 10px;
   background: var(--card);
   font-size: 14px;
+}
+.reveal-area {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 .hero-head {
   display: flex;

@@ -5,15 +5,16 @@ import { t } from '../i18n.js';
 /**
  * Opens a sheet. onSave may throw; its message is shown and the sheet stays open.
  * onClose runs once when the sheet closes (e.g. to remove a keyboard listener).
- * @param {{ title: string, body: Node[], saveLabel?: string, onSave?: () => Promise<void> | void, onClose?: () => void }} opts
+ * dock: nodes kept at the bottom of the sheet while the body scrolls (e.g. a number pad).
+ * @param {{ title: string, body: Node[], dock?: Node[], saveLabel?: string, onSave?: () => Promise<void> | void, onClose?: () => void }} opts
  * @returns {() => void} close
  */
-export function openSheet({ title, body, saveLabel = t('完成'), onSave, onClose }) {
+export function openSheet({ title, body, dock, saveLabel = t('完成'), onSave, onClose }) {
   const error = h('p', { class: 'error-text', role: 'alert' });
   const save = h('button', { type: 'button', class: 'sheet-save' }, saveLabel);
   const panel = h(
     'div',
-    { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    { class: dock ? 'sheet docked' : 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h(
       'header',
       { class: 'sheet-head' },
@@ -21,7 +22,8 @@ export function openSheet({ title, body, saveLabel = t('完成'), onSave, onClos
       h('h2', null, title),
       onSave ? save : h('span'),
     ),
-    h('div', { class: 'sheet-body' }, ...body, error),
+    h('div', { class: 'sheet-body' }, ...body, dock ? null : error),
+    dock ? h('div', { class: 'sheet-dock' }, error, ...dock) : null,
   );
   const backdrop = h(
     'div',

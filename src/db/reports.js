@@ -27,18 +27,23 @@ const linkRow =
     count: Number(r.n),
   });
 
+// Rows that count in income / expense / CPF totals: automatic CPF transfers are reported as 'cpf'.
+const MONEY_ROWS = "(kind IN ('income', 'expense') OR linked_id IS NOT NULL)";
+const KIND_OR_CPF = "CASE WHEN linked_id IS NOT NULL THEN 'cpf' ELSE kind END";
+
 /**
  * Everything the report page needs for one period, in one batch.
- * @param {D1Database} db @param {string} from @param {string} to @param {number} cpfCategoryId
+ * The CPF total is the automatic transfers of salaries (linked rows, D09).
+ * @param {D1Database} db @param {string} from @param {string} to
  */
-export async function periodReport(db, from, to, cpfCategoryId) {
+export async function periodReport(db, from, to) {
   const [totals, byCategory, byTag, byAccount, top, byPerson, toPerson] = await db.batch([
     db
       .prepare(
-        `SELECT kind, SUM(base_cents) AS cents, SUM(CASE WHEN category_id = ? THEN base_cents ELSE 0 END) AS cpf
-         FROM transactions WHERE ${LIVE} AND kind IN ('income', 'expense') GROUP BY kind`,
+        `SELECT ${KIND_OR_CPF} AS kind, SUM(base_cents) AS cents
+         FROM transactions WHERE ${LIVE} AND ${MONEY_ROWS} GROUP BY 1`,
       )
-      .bind(cpfCategoryId, from, to),
+      .bind(from, to),
     db
       .prepare(
         `SELECT category_id, SUM(base_cents) AS cents FROM transactions WHERE ${LIVE} AND kind = 'expense' GROUP BY category_id`,
@@ -63,7 +68,7 @@ export async function periodReport(db, from, to, cpfCategoryId) {
     totals: {
       income: Number(sum('income')?.cents ?? 0),
       expense: Number(sum('expense')?.cents ?? 0),
-      cpf: Number(sum('expense')?.cpf ?? 0),
+      cpf: Number(sum('cpf')?.cents ?? 0),
     },
     byCategory: byCategory.results.map((r) => ({
       category_id: Number(r.category_id),
@@ -81,8 +86,8 @@ export async function periodReport(db, from, to, cpfCategoryId) {
 export async function monthlyTotals(db, from, to) {
   const { results } = await db
     .prepare(
-      `SELECT substr(occurred_on, 1, 7) AS month, kind, SUM(base_cents) AS cents
-       FROM transactions WHERE ${LIVE} AND kind IN ('income', 'expense') GROUP BY month, kind`,
+      `SELECT substr(occurred_on, 1, 7) AS month, ${KIND_OR_CPF} AS kind, SUM(base_cents) AS cents
+       FROM transactions WHERE ${LIVE} AND ${MONEY_ROWS} GROUP BY 1, 2`,
     )
     .bind(from, to)
     .all();

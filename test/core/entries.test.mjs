@@ -28,7 +28,7 @@ const cat = (o) => ({
   archived: false,
   ...o,
 });
-const settings = { cpf_rate: 0.2, salary_category_id: 14, cpf_category_id: 13 };
+const settings = { cpf_rate: 0.2, salary_category_id: 14 };
 
 test('cleanEntry: expense needs a category; transfer drops category and tags', () => {
   const e = cleanEntry({
@@ -100,7 +100,7 @@ test('checkEntry: category kind, archived refs, tags, transfer rules', () => {
   );
 });
 
-test('cpfTwin: 20% of gross salary, only for the salary category', () => {
+test('cpfTwin: 20% of gross salary moves to the CPF account, only for the salary category', () => {
   const salary = {
     kind: 'income',
     account_id: 2,
@@ -112,12 +112,24 @@ test('cpfTwin: 20% of gross salary, only for the salary category', () => {
     occurred_on: '2026-12-25',
     category_id: 14,
   };
-  const twin = cpfTwin(salary, settings);
-  assert.equal(twin.amount_cents, 100000);
-  assert.equal(twin.category_id, 13);
-  assert.equal(twin.kind, 'expense');
-  assert.equal(cpfTwin({ ...salary, category_id: 15 }, settings), null);
-  assert.equal(cpfTwin(salary, { ...settings, cpf_rate: 0 }), null);
+  const cpf = { id: 3, currency: 'SGD', to_base: 1 };
+  const twin = cpfTwin(salary, settings, cpf);
+  assert.deepEqual(
+    [
+      twin.kind,
+      twin.amount_cents,
+      twin.account_id,
+      twin.to_account_id,
+      twin.to_amount_cents,
+      twin.category_id,
+    ],
+    ['transfer', 100000, 2, 3, 100000, null],
+  );
+  assert.equal(cpfTwin({ ...salary, category_id: 15 }, settings, cpf), null);
+  assert.equal(cpfTwin(salary, { ...settings, cpf_rate: 0 }, cpf), null);
+  // A CPF account in another currency gets the amount converted through the base currency.
+  const usd = cpfTwin(salary, settings, { id: 4, currency: 'USD', to_base: 1.25 });
+  assert.equal(usd.to_amount_cents, 80000);
 });
 
 test('rates: base per unit, cross conversion, manual input', () => {

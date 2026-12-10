@@ -38,11 +38,11 @@ export async function list({ config }) {
   });
 }
 
-/** Categories the settings point at: salary, CPF and the home sum. @param {import('../config.js').D1Database} db */
+/** Categories the settings point at: salary and the home sum. @param {import('../config.js').D1Database} db */
 async function settingRefs(db) {
   const raw = await readSettings(db);
   const s = parseSettings(raw);
-  return [s.salary_category_id, s.cpf_category_id, ...(parseHomeSum(raw[HOME_SUM_KEY])?.category_ids ?? [])];
+  return [s.salary_category_id, ...(parseHomeSum(raw[HOME_SUM_KEY])?.category_ids ?? [])];
 }
 
 /** @param {import('../config.js').D1Database} db @param {number} id */

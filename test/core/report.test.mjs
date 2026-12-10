@@ -26,8 +26,8 @@ test('summary: savings rate and daily average up to today', () => {
     { income: 500000, expense: 120000, cpf: 100000 },
     { from: '2026-12-01', to: '2026-12-31', today: '2026-12-08' },
   );
-  assert.equal(s.balance_cents, 380000);
-  assert.equal(s.savings_rate, 76);
+  assert.equal(s.balance_cents, 280000); // D09: CPF is not in hand
+  assert.equal(s.savings_rate, 56);
   assert.equal(s.days, 8);
   assert.equal(s.daily_avg_cents, 15000);
   const past = summarize(

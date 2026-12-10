@@ -20,6 +20,7 @@
   --series-income: #257de0;
   --series-expense: #f47230;
   --series-bar: #257de0;
+  --series-net: #3d4f5c;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -37,6 +38,7 @@
     --series-income: #338ced;
     --series-expense: #e76624;
     --series-bar: #338ced;
+    --series-net: #b8c4cd;
     color-scheme: dark;
   }
 }

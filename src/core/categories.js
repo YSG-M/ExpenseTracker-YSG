@@ -14,7 +14,7 @@ export const CATEGORY_KINDS = /** @type {const} */ (['expense', 'income']);
  * @property {number} sort
  * @property {boolean} archived
  *
- * @typedef {{ salary_category_id: number, cpf_category_id: number }} ProtectedIds
+ * @typedef {{ salary_category_id: number }} ProtectedIds
  */
 
 /** Cleans a create payload. @param {Record<string, unknown>} input */
@@ -63,13 +63,12 @@ export function isDuplicateName(
 
 /** @param {Category} category @param {ProtectedIds} protectedIds */
 function isProtected(category, protectedIds) {
-  return category.id === protectedIds.salary_category_id || category.id === protectedIds.cpf_category_id;
+  return category.id === protectedIds.salary_category_id;
 }
 
 /** @param {Category} category @param {ProtectedIds} protectedIds @param {number} activeChildren */
 export function checkArchive(category, protectedIds, activeChildren) {
-  if (isProtected(category, protectedIds))
-    throw new v.ValidationError('工资 / 公积金分类不能停用，先在设置里换一个');
+  if (isProtected(category, protectedIds)) throw new v.ValidationError('工资分类不能停用，先在设置里换一个');
   if (activeChildren > 0) throw new v.ValidationError('先停用或移走它的子分类');
 }
 
@@ -81,7 +80,7 @@ export function checkMerge(source, target, protectedIds, activeChildren) {
   if (source.id === target.id) throw new v.ValidationError('不能合并到自己');
   if (source.kind !== target.kind) throw new v.ValidationError('支出和收入分类不能合并');
   if (target.archived) throw new v.ValidationError('目标分类已停用');
-  if (isProtected(source, protectedIds)) throw new v.ValidationError('工资 / 公积金分类不能合并掉');
+  if (isProtected(source, protectedIds)) throw new v.ValidationError('工资分类不能合并掉');
   if (activeChildren > 0) throw new v.ValidationError('先处理它的子分类');
 }
 

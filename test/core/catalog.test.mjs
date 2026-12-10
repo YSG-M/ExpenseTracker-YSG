@@ -24,7 +24,7 @@ const cat = (o) => ({
   archived: false,
   ...o,
 });
-const prot = { salary_category_id: 14, cpf_category_id: 13 };
+const prot = { salary_category_id: 14 };
 
 test('cleanNewCategory validates kind, name, parent', () => {
   assert.deepEqual(
@@ -51,8 +51,9 @@ test('checkParent allows two levels only, same kind, not self', () => {
   assert.throws(() => checkParent(cat({ id: 5 }), parent, 'expense', 2), /子分类/);
 });
 
-test('salary and CPF categories cannot be archived or merged away', () => {
-  assert.throws(() => checkArchive(cat({ id: 13 }), prot, 0), /不能停用/);
+test('the salary category cannot be archived or merged away; the old CPF category can (D09)', () => {
+  assert.throws(() => checkArchive(cat({ id: 14, kind: 'income' }), prot, 0), /不能停用/);
+  assert.doesNotThrow(() => checkArchive(cat({ id: 13 }), prot, 0));
   assert.throws(() => checkArchive(cat({ id: 3 }), prot, 1), /子分类/);
   assert.throws(
     () => checkMerge(cat({ id: 14, kind: 'income' }), cat({ id: 15, kind: 'income' }), prot, 0),

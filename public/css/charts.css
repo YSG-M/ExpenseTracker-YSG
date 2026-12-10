@@ -110,6 +110,7 @@
 .trend .grid {
   stroke: var(--sep);
   stroke-width: 0.5;
+  stroke-dasharray: 2 3;
 }
 .trend .axis {
   stroke: var(--text3);
@@ -127,9 +128,26 @@
 }
 .trend .net {
   fill: none;
-  stroke: var(--text2);
+  stroke: var(--series-net);
   stroke-width: 2;
   stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trend .net-stop-top {
+  stop-color: var(--series-net);
+  stop-opacity: 0.18;
+}
+.trend .net-stop-bottom {
+  stop-color: var(--series-net);
+  stop-opacity: 0;
+}
+.trend .net-dot {
+  fill: var(--card);
+  stroke: var(--series-net);
+  stroke-width: 1.5;
+}
+.trend .net-dot.last {
+  fill: var(--series-net);
 }
 .trend .hit {
   fill: transparent;
@@ -162,8 +180,10 @@
   background: var(--series-expense);
 }
 .swatch-key.net {
+  width: 12px;
   height: 2px;
-  background: var(--text2);
+  border-radius: 1px;
+  background: var(--series-net);
 }
 .table-view {
   margin-top: 8px;
