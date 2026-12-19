@@ -1,48 +1,43 @@
-/* iOS-style tokens and base layout. Palette shared with the Reminder app:
-   light = 雾白 #F2F7F9 + 银灰 #98A9B4 + 深蓝灰 #243844;
-   dark = 炭黑 #0F0F0F + 石墨灰 #282828 + 酸黄绿 #C1E704 (accent only). */
+/* 山色 */
 :root {
-  --bg: #f2f7f9;
-  --card: #ffffff;
-  --card-press: #e9eff2;
-  --sep: #d8d8df;
-  --text: #0f1a20;
-  --text2: #5f717c;
-  --text3: #98a9b4;
-  --tint: #243844;
-  --tint-ink: #ffffff;
-  --tint-soft: #24384414;
-  --expense: #d71018;
-  --income: #30d018;
-  --warn: #f76b1c;
-  --radius: 12px;
-  /* Chart series, validated with the dataviz palette checker (light on #fff, dark on #1c1c1c). */
-  --series-income: #257de0;
-  --series-expense: #f47230;
-  --series-bar: #257de0;
-  --series-net: #3d4f5c;
+  --bg: #f6f5ef;
+  --card: #fff;
+  --card-press: var(--tint-soft);
+  --sep: #e5eae5;
+  --text: #19352e;
+  --text2: #56675f;
+  --text3: var(--text2);
+  --tint: #136451;
+  --tint-ink: var(--bg);
+  --tint-soft: #e3f1e8;
+  --expense: #b44636;
+  --income: #097353;
+  --warn: #915408;
+  --radius: 18px;
+  --series-income: var(--income);
+  --series-expense: var(--expense);
+  --series-bar: var(--tint);
+  --series-net: #586498;
+  --sky: #155748;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f0f;
-    --card: #1c1c1c;
-    --card-press: #282828;
-    --sep: #333333;
-    --text: #e4e4e8;
-    --text2: #98a9b4;
-    --text3: #6b7780;
-    --tint: #c1e704;
-    --tint-ink: #0f0f0f;
-    --tint-soft: #c1e7041f;
-    --series-income: #338ced;
-    --series-expense: #e76624;
-    --series-bar: #338ced;
-    --series-net: #b8c4cd;
+    --bg: #101b19;
+    --card: #1b2a27;
+    --sep: #334542;
+    --text: #f2f5ed;
+    --text2: #a6bab2;
+    --tint: #96dfbb;
+    --tint-soft: #28483f;
+    --expense: #ff9988;
+    --income: #79e4b7;
+    --warn: #ffcb80;
+    --series-net: #c5cafa;
+    --sky: #213e3b;
     color-scheme: dark;
   }
 }
-
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -55,7 +50,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    17px/1.35 -apple-system,
+    15px/1.45 -apple-system,
     BlinkMacSystemFont,
     'SF Pro Text',
     'PingFang SC',
@@ -63,7 +58,7 @@ body {
     'Microsoft YaHei',
     system-ui,
     sans-serif;
-  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px)
     env(safe-area-inset-left);
   min-height: 100vh;
@@ -78,7 +73,24 @@ textarea {
   font: inherit;
   color: inherit;
 }
+input,
+select,
+textarea {
+  font-size: 16px;
+  min-width: 0;
+}
+input::placeholder {
+  color: var(--text2);
+  opacity: 1;
+}
+button,
+input:not([type='checkbox']),
+select,
+summary {
+  min-height: 44px;
+}
 button {
+  min-width: 44px;
   cursor: pointer;
 }
 .sr-only {
@@ -105,10 +117,10 @@ button {
   padding: 12px 16px 10px;
 }
 .large-title {
-  font-size: 34px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  margin: 0 0 10px;
+  margin: 0;
 }
 .content {
   padding: 8px 16px 0;
@@ -123,8 +135,8 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 11px 16px;
+  min-height: 54px;
+  padding: 7px 16px;
 }
 .row input {
   border: 0;
@@ -135,7 +147,7 @@ button {
 }
 
 .login {
-  padding: 15vh 16px 0;
+  padding: 12vh 16px 0;
   text-align: center;
 }
 .btn-primary {

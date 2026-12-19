@@ -42,7 +42,7 @@ function subtitle(e) {
 
 /** @param {Entry} e */
 export function entryAmount(e) {
-  const sign = e.kind === 'expense' ? '-' : e.kind === 'income' ? '+' : '';
+  const sign = e.kind === 'expense' ? '−' : e.kind === 'income' ? '+' : '';
   const main = h('span', { class: `amount ${e.kind}` }, sign + formatCents(e.amount_cents, e.currency));
   if (e.currency === store.settings.base_currency || e.kind === 'transfer') return main;
   return h(

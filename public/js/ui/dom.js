@@ -34,9 +34,11 @@ export function clear(el) {
   return el;
 }
 
-/** A coloured round icon (emoji on a tinted circle). @param {string} icon @param {string} color */
+/** An emoji on a softly tinted tile. @param {string} icon @param {string} color */
 export function badge(icon, color) {
-  return h('span', { class: 'badge', style: { background: color || 'var(--text3)' } }, icon || '•');
+  const tile = h('span', { class: 'badge' }, icon || '•');
+  tile.style.setProperty('--badge-color', color || 'var(--text3)');
+  return tile;
 }
 
 /** @param {unknown} err */

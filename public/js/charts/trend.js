@@ -1,4 +1,4 @@
-// Monthly income vs expense: paired columns on one axis, net as a thin line on the same axis
+// Monthly income vs expense: two lines on one axis, net as a thin line on the same axis
 // (same unit, so no second axis). Hover / tap a month for its numbers; a table view sits below.
 import { h } from '../ui/dom.js';
 import { svg } from './svg.js';
@@ -19,19 +19,6 @@ function compact(cents) {
   const v = cents / 100;
   if (Math.abs(v) >= 1000) return `${Math.round(v / 100) / 10}k`;
   return String(Math.round(v));
-}
-
-/** A rounded-top column from y0 (baseline) up to y. */
-function column(
-  /** @type {number} */ x,
-  /** @type {number} */ w,
-  /** @type {number} */ y,
-  /** @type {number} */ y0,
-  /** @type {string} */ cls,
-) {
-  const r = Math.min(4, w / 2, Math.max(y0 - y, 0));
-  const d = `M${x},${y0} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y0} Z`;
-  return svg('path', { d, class: cls });
 }
 
 let chartCount = 0;
@@ -102,7 +89,6 @@ export function trendChart(months, fmt) {
   const plotH = H - PAD.top - PAD.bottom;
   const y = (/** @type {number} */ v) => PAD.top + ((max - v) / (max - min)) * plotH;
   const slot = (W - PAD.left - PAD.right) / months.length;
-  const barW = Math.max(Math.min((slot - 8) / 2, 12), 2);
   const root = svg('svg', {
     viewBox: `0 0 ${W} ${H}`,
     class: 'trend',
@@ -112,11 +98,6 @@ export function trendChart(months, fmt) {
   axes(root, max, min, y);
 
   const hits = months.map((m, i) => {
-    const x0 = PAD.left + i * slot + (slot - (barW * 2 + 2)) / 2;
-    root.append(
-      column(x0, barW, y(m.income_cents), y(0), 'col income'),
-      column(x0 + barW + 2, barW, y(m.expense_cents), y(0), 'col expense'),
-    );
     if ((months.length - 1 - i) % 2 === 0 || months.length <= 6) {
       root.append(
         svg(
@@ -141,6 +122,12 @@ export function trendChart(months, fmt) {
     months.slice(from).map((m, i) => [PAD.left + (from + i + 0.5) * slot, y(m.net_cents)]),
     y(0),
   );
+  for (const key of /** @type {const} */ (['income', 'expense'])) {
+    const points = months.map((m, i) =>
+      [PAD.left + (i + 0.5) * slot, y(m[key === 'income' ? 'income_cents' : 'expense_cents'])].join(','),
+    );
+    root.append(svg('polyline', { points: points.join(' '), class: 'series ' + key }));
+  }
   root.append(...hits);
 
   return h('div', { class: 'trend-wrap' }, legend(), root, table(months, fmt));

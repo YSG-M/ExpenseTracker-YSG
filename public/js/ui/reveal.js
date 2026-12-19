@@ -1,5 +1,6 @@
 // Amounts that stay hidden (****) until the eye (or its area) is tapped, and hide again after a number of
 // seconds set in Settings. The number is kept per device, like the language.
+import { icon } from './art.js';
 import { h } from './dom.js';
 import { t } from '../i18n.js';
 
@@ -46,10 +47,9 @@ export function revealer() {
   /** @type {{ el: HTMLElement, build: (show: (amount: string) => string) => string }[]} */
   const parts = [];
   const show = (/** @type {string} */ amount) => (shown ? amount : MASK);
-  const button = h('button', { type: 'button', class: 'reveal-btn' });
+  const button = h('button', { type: 'button', class: 'reveal-btn' }, icon('hidden'), icon('eye'));
   const draw = () => {
     for (const p of parts) p.el.textContent = p.build(show);
-    button.textContent = shown ? '🙈' : '👁';
     button.setAttribute('aria-label', shown ? t('隐藏金额') : t('显示金额'));
     button.setAttribute('aria-pressed', String(shown));
   };

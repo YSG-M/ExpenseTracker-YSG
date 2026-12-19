@@ -1,0 +1,130 @@
+.sheet {
+  position: absolute;
+  inset: 53px 0 0;
+  background: var(--bg);
+  border-radius: 32px 32px 0 0;
+  box-shadow: 0 0 0 70px #0005;
+  display: flex;
+  flex-direction: column;
+  animation: rise 0.3s;
+}
+.sheet h4 {
+  position: relative;
+  justify-content: center;
+  font-size: 18px;
+  margin: 7px 0;
+}
+.sheet h4 button {
+  position: absolute;
+  left: 0;
+  padding: 10px;
+  color: var(--ink);
+}
+.sheet h4 svg {
+  width: 24px;
+}
+.fields {
+  flex: 1;
+  padding-bottom: 10px;
+}
+.fields .row {
+  min-height: 44px;
+  font-size: 15px;
+}
+.fields .row i {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.fields .row svg {
+  width: 18px;
+}
+.fields .row > b {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cats,
+.keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 6px 0;
+}
+.cats button {
+  font-size: 13px;
+  padding: 2px;
+  border-radius: 18px;
+}
+.cats span {
+  display: block;
+  font-size: 25px;
+}
+.sub {
+  margin-bottom: 6px;
+}
+.sub .segment {
+  background: none;
+  padding: 0;
+}
+.dock {
+  padding: 4px 14px 8px;
+  background: var(--soft);
+}
+.amount {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.amount b {
+  font-size: 32px;
+}
+.keys {
+  grid-template-columns: repeat(3, 1fr) 0.94fr;
+}
+.keys button {
+  background: var(--card);
+  border-radius: 15px;
+  font-size: 24px;
+  height: 44px;
+  box-shadow: 0 1px 2px #0002;
+}
+.keys [data-save] {
+  grid-area: 1/4/5/5;
+  height: auto;
+  background: var(--blue);
+  color: var(--card);
+  font-size: 18px;
+  font-weight: 600;
+}
+.toast {
+  position: absolute;
+  inset: auto 17% 110px;
+  box-shadow: 0 5px 30px #0002;
+  border-radius: 24px;
+  animation: reveal 0.24s;
+}
+@container (max-width:340px) {
+  .scroll,
+  .fields {
+    padding-inline: 10px;
+  }
+  footer {
+    inset-inline: 6px;
+    gap: 4px;
+  }
+  .add {
+    width: 48px;
+    height: 48px;
+  }
+  .row,
+  .budget {
+    font-size: 14px;
+    gap: 6px;
+    padding-inline: 4px;
+  }
+  .budget {
+    padding-inline: 9px;
+  }
+  .wallet {
+    padding-inline: 16px;
+  }
+}

@@ -87,7 +87,7 @@ iPhone / PC browser ──HTTPS──> Cloudflare Worker "ledger" (ledger.<subdo
 Front end (`public/`), one module per screen so no file holds the whole UI:
 | File | Owns |
 |---|---|
-| `index.html`, `css/base.css`, `css/components.css` | shell, iOS tokens (palette shared with Reminder), tab bar, sheets, lists |
+| `index.html`, `css/base.css`, `css/components.css`, `css/landscape.css` | shell, 山色 tokens (warm paper + pine green, light/dark; chosen 2026-12-17 from the mockups in `docs/mockups/`), tab bar, sheets, lists, home-card mountain art |
 | `js/main.js` | boot: asks for the language on the first open of a device, then imports `app.js` |
 | `js/app.js` | login gate, tab router, labels of `index.html` |
 | `js/i18n.js` | the device's language (localStorage) and `t()` |
@@ -113,7 +113,7 @@ Front end (`public/`), one module per screen so no file holds the whole UI:
 | `js/views/entry-sheet.js` + `entry-parts.js`, `entry-rate.js`, `entry-row.js` | add / edit sheet (number pad, category grid, tags, transfer, rate preview / manual rate), list row |
 | `js/views/placeholder.js` | tabs not built yet |
 | `js/charts/` (`svg.js`, `tooltip.js`, `donut.js`, `hbars.js`, `trend.js`, `ring.js`) | hand-written SVG/HTML charts, no library. Series colours are CSS variables in `base.css` (`--series-income`, `--series-expense`, `--series-bar`), checked with the dataviz palette validator; every chart also shows its numbers as text (list, labels or table) |
-| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`, `reveal.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet (optional fixed bottom dock, used by the entry sheet's amount + pad) + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker, amounts hidden until the eye or its card is tapped (delay per device) |
+| `js/ui/` (`dom.js`, `nav.js`, `sheet.js`, `fields.js`, `reorder.js`, `toast.js`, `numpad.js`, `format.js`, `icon-field.js`, `reveal.js`, `art.js`) | small UI helpers: safe element building, per-tab page stack, bottom sheet (optional fixed bottom dock, used by the entry sheet's amount + pad) + two-tap danger button, form rows, ↑↓ reorder, toasts, number pad (also takes the hardware keyboard), Chinese date labels, emoji icon picker, amounts hidden until the eye or its card is tapped (delay per device), SVG line icons and the home-card landscape (`art.js`, via `charts/svg.js`) |
 
 ## 4. Dependency direction
 `index.js → routes.js → api/ → core/ → public/shared/`; `api/ → db/ → core/`;
@@ -267,6 +267,8 @@ currency is always the source account's currency.
 | Where | Problem | Size | Planned? |
 |---|---|---|---|
 | `src/db/transactions.js` `nextId` | entry ids are read before the batch insert; a concurrent insert fails the batch (no corruption) and the user must retry. Fine for one user; revisit with family logins (D02) | small | with D02 |
+| `public/js/ui/art.js` → `charts/svg.js` | breaks the rule "`ui/` imports only `shared/`" (added 2026-12-17 with the 山色 UI); depcruise does not enforce that rule. Fix: move `svg.js` to `ui/` (or allow it here) and add the rule to `.dependency-cruiser.cjs` | small | yes, next UI change |
+| `public/js/charts/ring.js` (+ its CSS) | no longer used since budget cards became bars (2026-12-17); delete when the user agrees | tiny | ask user |
 
 ## 10. Open questions
 None open. Assumption to confirm when the UI is shown: base currency SGD.

@@ -1,4 +1,5 @@
 // 账户 tab: accounts with opening balances (real balances arrive with entries in S2), add / edit / archive / reorder.
+import { landscape } from '../ui/art.js';
 import { call } from '../api.js';
 import { store, refresh, nameToSave } from '../store.js';
 import { h, badge } from '../ui/dom.js';
@@ -65,6 +66,7 @@ function netWorthCard(bal) {
   return h(
     'div',
     { class: 'hero group' },
+    landscape(),
     h('span', { class: 'muted small' }, t('净资产')),
     h('span', { class: 'hero-amount' }, formatCents(bal.net_worth_cents, bal.base_currency)),
     bal.missing_rates.length

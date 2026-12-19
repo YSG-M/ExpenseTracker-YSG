@@ -1,7 +1,7 @@
 /* Charts (S5): thin marks, recessive grid, text in text inks. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -13,12 +13,16 @@
   flex-direction: column;
   min-width: 0;
 }
+.tile:first-child .tile-value {
+  color: var(--expense);
+}
+.tile:nth-child(2) .tile-value {
+  color: var(--income);
+}
 .tile-value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .custom-range {
   display: flex;
@@ -117,14 +121,20 @@
   stroke-width: 1;
 }
 .trend .tick {
-  font-size: 9px;
+  font-size: 11px;
   fill: var(--text2);
 }
-.trend .col.income {
-  fill: var(--series-income);
+.trend .series {
+  fill: none;
+  stroke-width: 2.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.trend .col.expense {
-  fill: var(--series-expense);
+.trend .series.income {
+  stroke: var(--series-income);
+}
+.trend .series.expense {
+  stroke: var(--series-expense);
 }
 .trend .net {
   fill: none;
@@ -169,8 +179,8 @@
   gap: 5px;
 }
 .swatch-key {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 3px;
   border-radius: 2px;
 }
 .swatch-key.income {
@@ -192,6 +202,7 @@
 .table-view summary {
   color: var(--tint);
   cursor: pointer;
+  padding-block: 12px;
 }
 .table-view table {
   width: 100%;

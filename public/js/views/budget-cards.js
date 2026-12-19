@@ -2,7 +2,6 @@
 import { call } from '../api.js';
 import { store } from '../store.js';
 import { h } from '../ui/dom.js';
-import { ring } from '../charts/ring.js';
 import { formatCents } from '../../shared/money.js';
 import { localToday } from '../../shared/period.js';
 import { t } from '../i18n.js';
@@ -48,16 +47,17 @@ function card(b, onManage) {
   return h(
     'button',
     { type: 'button', class: 'row cell budget', onclick: onManage },
-    ring(b.percent, b.status, `${Math.round(b.percent)}%`),
     h(
       'span',
       { class: 'cell-main' },
       h(
         'span',
         { class: 'cell-title' },
+        h('span', { class: 'budget-percent' }, `${Math.round(b.percent)}%`),
         b.name,
         b.overridden ? h('span', { class: 'chip' }, t('本月调整')) : null,
       ),
+      h('span', { class: 'budget-track ' + b.status }, h('span', { style: { width: b.percent + '%' } })),
       h(
         'span',
         { class: 'cell-sub' },

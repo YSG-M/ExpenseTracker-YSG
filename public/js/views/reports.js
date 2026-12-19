@@ -91,13 +91,13 @@ export const reportsPage = {
     content.append(
       ...periodPicker(stack),
       tiles(data.summary),
+      h('h3', { class: 'group-header' }, t('近 12 个月（到 {month}）', { month: monthLabel(endMonth) })),
+      h('div', { class: 'group chart-box' }, trendChart(trend.months, fmt)),
       ...categorySection(data.categories, r, stack),
       ...tagSection(data.tags, r, stack),
       ...participantSection(data.participants, r, stack),
       ...transferSection(data.transfers_to, r, stack),
       ...accountSection(data.accounts, r, stack),
-      h('h3', { class: 'group-header' }, t('近 12 个月（到 {month}）', { month: monthLabel(endMonth) })),
-      h('div', { class: 'group chart-box' }, trendChart(trend.months, fmt)),
       ...budgets,
       ...topSection(data.top, stack),
     );

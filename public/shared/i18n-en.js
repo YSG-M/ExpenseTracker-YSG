@@ -13,6 +13,7 @@ export const EN = {
   报表: 'Reports',
   账户: 'Accounts',
   设置: 'Settings',
+  账本管理: 'Ledger management',
   退出登录: 'Log out',
   语言: 'Language',
   这台设备: 'This device',

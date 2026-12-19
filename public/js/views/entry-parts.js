@@ -35,7 +35,7 @@ export function categoryPicker(kind, selected, recentIds) {
             'aria-pressed': String(c.id === topId),
             onclick: () => ((current = c.id), draw()),
           },
-          h('span', { class: 'cat-icon', style: { background: c.color || 'var(--text3)' } }, c.icon || '•'),
+          h('span', { class: 'cat-icon' }, c.icon || '•'),
           h('span', { class: 'cat-name' }, c.name),
         ),
       ),

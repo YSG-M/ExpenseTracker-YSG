@@ -1,4 +1,5 @@
 // 首页: this month's totals, a big "记一笔" button, and the latest entries.
+import { landscape } from '../ui/art.js';
 import { call } from '../api.js';
 import { store, loadRecent } from '../store.js';
 import { h } from '../ui/dom.js';
@@ -28,14 +29,19 @@ function heroCard(month, sum, reveal, sumLine) {
     h(
       'div',
       { class: 'hero group' },
+      landscape(),
       h(
         'div',
         { class: 'hero-head' },
-        h('span', { class: 'muted small' }, t('{month} 支出', { month: monthLabel(month) })),
+        h(
+          'span',
+          { class: 'muted small' },
+          t('{month} 支出', { month: monthLabel(month) }) + ' · ' + store.settings.base_currency,
+        ),
         reveal.button,
       ),
       reveal.text('hero-amount', (show) => show(money(sum.expense_cents))),
-      reveal.text('muted small', (show) =>
+      reveal.text('hero-pair', (show) =>
         t('收入 {income} · 结余 {balance}', {
           income: show(money(sum.income_cents)),
           balance: show(money(sum.balance_cents)),
@@ -53,7 +59,7 @@ function heroCard(month, sum, reveal, sumLine) {
 
 /** @type {import('../ui/nav.js').Page} */
 export const homePage = {
-  title: t('记账'),
+  title: t('首页'),
   action: { label: '＋', aria: t('记一笔'), run: (stack) => openEntrySheet({ onChange: stack.refresh }) },
   async render(content, stack) {
     const today = localToday();

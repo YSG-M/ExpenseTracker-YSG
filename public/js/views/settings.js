@@ -1,4 +1,5 @@
 // 设置 tab: entry to categories and tags, base currency, CPF rules, log out.
+import { icon } from '../ui/art.js';
 import { call } from '../api.js';
 import { store, refresh, categoryName } from '../store.js';
 import { h } from '../ui/dom.js';
@@ -16,11 +17,12 @@ import { t, lang, setLang, LANG_NAMES } from '../i18n.js';
 import { revealSeconds, setRevealSeconds, cleanSeconds } from '../ui/reveal.js';
 import { accountSelect } from './entry-parts.js';
 
-/** @param {string} label @param {string} detail @param {() => void} onclick */
-const linkRow = (label, detail, onclick) =>
+/** @param {Parameters<typeof icon>[0]} symbol @param {string} label @param {string} detail @param {() => void} onclick */
+const linkRow = (symbol, label, detail, onclick) =>
   h(
     'button',
     { type: 'button', class: 'row cell', onclick },
+    icon(symbol),
     h('span', { class: 'cell-main' }, label),
     h('span', { class: 'muted' }, detail),
     h('span', { class: 'chevron' }, '›'),
@@ -34,31 +36,40 @@ export const settingsPage = {
     const s = store.settings;
     const activeCats = store.categories.filter((c) => !c.archived).length;
     content.append(
-      ...group('', [
-        linkRow(t('分类'), t('{count} 个', { count: activeCats }), () => stack.push(categoriesPage)),
-        linkRow(t('标签'), t('{count} 个', { count: store.tags.filter((tag) => !tag.archived).length }), () =>
-          stack.push(tagsPage),
+      ...group(t('账本管理'), [
+        linkRow('categories', t('分类'), t('{count} 个', { count: activeCats }), () =>
+          stack.push(categoriesPage),
         ),
         linkRow(
+          'tags',
+          t('标签'),
+          t('{count} 个', { count: store.tags.filter((tag) => !tag.archived).length }),
+          () => stack.push(tagsPage),
+        ),
+        linkRow(
+          'people',
           t('参与者'),
           t('{count} 人', { count: store.participants.filter((p) => !p.archived).length }),
           () => stack.push(participantsPage),
         ),
-        linkRow(t('预算'), '', () => stack.push(budgetsPage)),
-        linkRow(t('导出与备份'), 'CSV / JSON', () => stack.push(backupPage)),
+        linkRow('budget', t('预算'), '', () => stack.push(budgetsPage)),
+        linkRow('backup', t('导出与备份'), 'CSV / JSON', () => stack.push(backupPage)),
       ]),
       ...group(t('币种'), [
-        linkRow(t('主币种'), `${s.base_currency} ${t(CURRENCIES[s.base_currency] ?? '')}`, () =>
+        linkRow('accounts', t('主币种'), `${s.base_currency} ${t(CURRENCIES[s.base_currency] ?? '')}`, () =>
           editBase(stack),
         ),
-        linkRow(t('汇率'), t('自动更新'), () => stack.push(ratesPage)),
+        linkRow('exchange', t('汇率'), t('自动更新'), () => stack.push(ratesPage)),
       ]),
       h('p', { class: 'group-footer' }, t('报表和预算都按主币种算。有记录以后就不能再改。')),
       ...group(t('工资与公积金'), [
-        linkRow(t('公积金比例'), `${Math.round(s.cpf_rate * 10000) / 100}%`, () => editCpf(stack)),
-        linkRow(t('工资分类'), categoryName(s.salary_category_id), () => editCpf(stack)),
-        linkRow(t('公积金账户'), store.accounts.find((a) => a.id === s.cpf_account_id)?.name ?? '', () =>
-          editCpf(stack),
+        linkRow('budget', t('公积金比例'), `${Math.round(s.cpf_rate * 10000) / 100}%`, () => editCpf(stack)),
+        linkRow('reports', t('工资分类'), categoryName(s.salary_category_id), () => editCpf(stack)),
+        linkRow(
+          'accounts',
+          t('公积金账户'),
+          store.accounts.find((a) => a.id === s.cpf_account_id)?.name ?? '',
+          () => editCpf(stack),
         ),
       ]),
       h(
@@ -67,8 +78,8 @@ export const settingsPage = {
         t('记工资时填税前金额，系统会自动按比例把公积金（CPF）转到公积金账户，不算支出。'),
       ),
       ...group(t('这台设备'), [
-        linkRow(t('语言'), LANG_NAMES[lang()], pickLanguage),
-        linkRow(t('金额自动隐藏'), t('{n} 秒后', { n: revealSeconds() }), () => editReveal(stack)),
+        linkRow('language', t('语言'), LANG_NAMES[lang()], pickLanguage),
+        linkRow('eye', t('金额自动隐藏'), t('{n} 秒后', { n: revealSeconds() }), () => editReveal(stack)),
       ]),
       h(
         'p',

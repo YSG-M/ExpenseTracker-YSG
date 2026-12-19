@@ -3,7 +3,7 @@ import globals from 'globals';
 
 // Size and complexity limits come from ~/.claude/rules/code-quality.md §3.
 export default [
-  { ignores: ['node_modules/', '.wrangler/', '.agent-wiki/', 'report/'] },
+  { ignores: ['node_modules/', '.wrangler/', '.agent-wiki/', 'report/', 'docs/mockups/'] },
   js.configs.recommended,
   {
     languageOptions: {

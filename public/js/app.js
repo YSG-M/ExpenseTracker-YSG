@@ -1,4 +1,5 @@
 // The app after the language is known: login gate, then the tab bar with one navigation stack per tab.
+import { icon } from './ui/art.js';
 import { call, ApiError } from './api.js';
 import { refresh } from './store.js';
 import { h, clear, errorText } from './ui/dom.js';
@@ -15,11 +16,11 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 
 /** Tab registry: add a tab by adding a line here. */
 const TABS = [
-  { id: 'home', label: t('首页'), icon: '◉', page: homePage },
-  { id: 'records', label: t('明细'), icon: '☰', page: recordsPage() },
-  { id: 'reports', label: t('报表'), icon: '◔', page: reportsPage },
-  { id: 'accounts', label: t('账户'), icon: '▤', page: accountsPage },
-  { id: 'settings', label: t('设置'), icon: '⚙', page: settingsPage },
+  { id: 'home', label: t('首页'), icon: icon('home'), page: homePage },
+  { id: 'records', label: t('明细'), icon: icon('records'), page: recordsPage() },
+  { id: 'reports', label: t('报表'), icon: icon('reports'), page: reportsPage },
+  { id: 'accounts', label: t('账户'), icon: icon('accounts'), page: accountsPage },
+  { id: 'settings', label: t('设置'), icon: icon('settings'), page: settingsPage },
 ];
 
 function showLogin() {

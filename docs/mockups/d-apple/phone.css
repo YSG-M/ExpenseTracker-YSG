@@ -1,0 +1,432 @@
+article,
+.tiles,
+.preview {
+  --bg: #f2f2f7;
+  --card: white;
+  --ink: #15151a;
+  --muted: #595961;
+  --blue: #0057c8;
+  --green: #00713e;
+  --red: #bc2237;
+  --line: #17172b18;
+  --soft: #e6e6ec;
+  --glass: #fffffff2;
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.dark {
+  --bg: #000;
+  --card: #1c1c1e;
+  --ink: #fff;
+  --muted: #bebec7;
+  --blue: #75b9ff;
+  --green: #59e694;
+  --red: #ff818a;
+  --line: #ffffff26;
+  --soft: #333336;
+  --glass: #202023f5;
+}
+article {
+  position: relative;
+  isolation: isolate;
+  background: var(--bg);
+  height: 844px;
+  border-radius: 48px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 5px #18181a,
+    0 0 0 7px #acacaf,
+    0 20px 46px #14152c22;
+  container-type: inline-size;
+}
+.status,
+.heading,
+h4,
+.row,
+.budget,
+.sum,
+.line,
+.filters,
+.setting,
+.notice,
+.amount,
+footer,
+.wallet > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.status {
+  height: 54px;
+  padding: 0 9%;
+  font-size: 15px;
+  font-weight: 700;
+  position: relative;
+}
+.status:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30%;
+  height: 32px;
+  background: black;
+  border-radius: 20px;
+}
+.status svg {
+  width: 20%;
+  max-width: 68px;
+}
+.scroll,
+.fields {
+  height: calc(100% - 54px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 0 16px 110px;
+}
+.heading {
+  height: 64px;
+}
+.heading span,
+.filters button,
+.sheet h4 button,
+.return {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--card);
+  padding: 0 14px;
+  border-radius: 28px;
+  font-weight: 600;
+  font-size: 15px;
+  height: 44px;
+}
+.heading svg,
+.filters svg,
+.sum svg {
+  width: 19px;
+  color: var(--blue);
+}
+h3 {
+  font-size: 34px;
+  margin: 0;
+  line-height: 1.4;
+  letter-spacing: -1px;
+}
+h4 {
+  font-size: 20px;
+  margin: 12px 2px 2px;
+  min-height: 44px;
+}
+h4 button {
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--blue);
+}
+h4 button svg,
+.setting > svg {
+  width: 16px;
+}
+small,
+.filters span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.wallet {
+  display: block;
+  width: 100%;
+  background: #073eb7;
+  color: white;
+  padding: 18px 22px;
+  text-align: left;
+  border-radius: 27px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-image: linear-gradient(115deg, #003185 0%, #0046cb 56%, #0053b5);
+}
+.wallet:before,
+.wallet:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 125%;
+  height: 145%;
+  border-radius: 48%;
+  transform: rotate(-36deg);
+  top: 12%;
+  left: 39%;
+  background: linear-gradient(150deg, #1268bc, #0957cb 24%, #0029ac 48%);
+  box-shadow:
+    0 -1px 0 #bafaff20,
+    0 -8px 40px #2462da;
+}
+.wallet:after {
+  left: 54%;
+  top: 25%;
+  background: linear-gradient(145deg, #206dc0, #0051cc 28%, #022586 60%);
+}
+.wallet > span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.wallet > span:last-child {
+  justify-content: start;
+  gap: 10%;
+  margin-top: 19px;
+}
+.wallet b {
+  display: block;
+  font-size: 20px;
+  margin-top: 4px;
+}
+.wallet strong,
+.breakdown strong {
+  display: block;
+  font-size: clamp(31px, 10cqw, 40px);
+  line-height: 1.25;
+  margin-top: 4px;
+  letter-spacing: -1px;
+}
+.wallet[aria-pressed='true'] strong {
+  animation: reveal 0.24s;
+}
+.box {
+  background: var(--card);
+  border-radius: 24px;
+  padding: 0 16px;
+  overflow: hidden;
+}
+.sum,
+.budget,
+.row,
+.setting,
+.notice {
+  gap: 11px;
+  justify-content: start;
+}
+.sum {
+  margin-top: 10px;
+  height: 50px;
+  font-size: 15px;
+}
+.sum b,
+.budget > b,
+.row > b,
+.line b,
+.setting small {
+  margin-left: auto;
+}
+.budget {
+  padding: 15px;
+  font-size: 15px;
+}
+.dial {
+  border-radius: 50%;
+  background: conic-gradient(#087afa, #00b3c9 72%, var(--soft) 72%);
+  padding: 7px;
+}
+.dial b {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: inherit;
+  background: var(--card);
+}
+.budget > b,
+.return {
+  color: var(--blue);
+}
+.over .dial {
+  background: #e83850;
+}
+.budget small,
+.row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.row,
+.setting {
+  position: relative;
+  min-height: 60px;
+  width: 100%;
+  text-align: left;
+}
+.row + .row:before,
+.setting + .setting:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 48px;
+  height: 1px;
+  background: var(--line);
+}
+.row i,
+.setting i {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  font-size: 20px;
+  color: white;
+}
+.tone0 {
+  background: #0061ce;
+}
+.tone1 {
+  background: #663bc9;
+}
+.tone2 {
+  background: #b13f00;
+}
+.tone3 {
+  background: #007361;
+}
+.tone4 {
+  background: #a12d5c;
+}
+.row i:not(:has(svg)) {
+  background: var(--bg);
+}
+.setting i {
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+}
+.setting > svg {
+  color: var(--muted);
+}
+.red,
+.over > b {
+  color: var(--red);
+}
+.green {
+  color: var(--green);
+}
+footer {
+  position: absolute;
+  inset: auto 12px 18px;
+  gap: 8px;
+}
+footer > div,
+.add {
+  border: 1px solid #ffffff60;
+  box-shadow:
+    0 4px 20px #0002,
+    inset 0 1px 2px #ffffff44,
+    0 0 1px #1116;
+  border-radius: 40px;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+footer > div,
+.segment {
+  display: flex;
+  flex: 1;
+  padding: 4px;
+}
+footer button,
+.segment button {
+  border-radius: 32px;
+  flex: 1;
+  font-size: 12px;
+  min-width: 44px;
+  font-weight: 600;
+}
+footer button {
+  height: 54px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+}
+.on {
+  background: var(--soft);
+  color: var(--blue);
+  animation: reveal 0.2s;
+}
+.add {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background: linear-gradient(140deg, #0875f5, #0049cd);
+  color: white;
+}
+.add svg {
+  width: 31px;
+}
+.segment {
+  background: var(--soft);
+  border-radius: 30px;
+}
+.segment button {
+  font-size: 15px;
+}
+.segment .on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 5px #0002;
+}
+.breakdown,
+.plot {
+  padding: 13px;
+}
+.bar {
+  height: 15px;
+  margin: 10px 0 6px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #0977ef 55%, #fc8522 55% 74.6%, #8951e7 74.6% 80.8%, #1ab6aa 80.8%);
+}
+.line {
+  height: 31px;
+  font-size: 15px;
+  gap: 10px;
+}
+em {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #0977ef;
+}
+.line:nth-child(5) em {
+  background: #fc8522;
+}
+.line:nth-child(6) em {
+  background: #8951e7;
+}
+.line:nth-child(7) em {
+  background: #1ab6aa;
+}
+.plot {
+  font-size: 14px;
+  padding-block: 10px;
+}
+.plot .chart {
+  max-height: 149px;
+}
+.plot small {
+  display: flex;
+  justify-content: space-between;
+  width: 93%;
+  font-size: 3.3cqw;
+}
+.chart {
+  width: 100%;
+  display: block;
+}
+.chart .green,
+.chart .red {
+  stroke: currentColor;
+  stroke-width: 3;
+  fill: none;
+  stroke-dasharray: 1;
+  animation: draw 0.35s;
+}
